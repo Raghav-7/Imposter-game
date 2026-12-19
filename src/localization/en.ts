@@ -47,7 +47,7 @@ export const en = {
   'home.resumeBody': 'Round {round} · {players}',
   'home.resume': 'Resume',
   'home.abandon': 'Abandon',
-  'home.wordCount': '{count}+ words · {categories} categories · 100% offline',
+  'home.wordCount': '{count}+ words · {categories} categories · Offline & Online',
 
   'resume.title': 'Resume game?',
   'resume.body': 'You have an unfinished game with {players}. Pick up where you left off?',
@@ -688,7 +688,8 @@ export const en = {
   'settings.resetStatsDone': 'Statistics reset.',
   'settings.replayTutorial': 'Replay the intro',
   'settings.about': 'About',
-  'settings.privacy': 'No accounts, no ads, no tracking. Everything stays on this phone.',
+  'settings.privacy':
+    'Offline games need no internet, accounts, ads, or tracking. Internet is only used for Online Multiplayer and optional updates.',
   'settings.version': 'Version {version}',
   'settings.importDone': 'Imported! {categories} categories, {players} players.',
   'settings.exportShare': 'Imposter Party backup',

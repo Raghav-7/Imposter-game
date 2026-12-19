@@ -1,0 +1,11 @@
+{
+  "name": "imposter-party-server",
+  "private": true,
+  "version": "2.0.0",
+  "description": "Cloudflare Workers + Durable Objects & local dev server for Imposter Party Online",
+  "scripts": {
+    "dev:cf": "npx wrangler dev",
+    "deploy:cf": "npx wrangler deploy",
+    "dev:local": "node --experimental-strip-types local-server.ts"
+  }
+}

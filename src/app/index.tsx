@@ -114,8 +114,8 @@ export default function HomeScreen() {
     } else toast(t('common.error.generic'));
   }, 800);
 
-  const go = useGuardedCallback((path: '/setup/players' | '/rules' | '/categories' | '/stats' | '/settings') =>
-    router.push(path),
+  const go = useGuardedCallback(
+    (path: '/setup/players' | '/online' | '/rules' | '/categories' | '/stats' | '/settings') => router.push(path),
   );
 
   if (!settings.onboardingDone) return <Redirect href="/onboarding" />;
@@ -209,6 +209,14 @@ export default function HomeScreen() {
           icon="flash"
           onPress={quickPlay}
           testID="home-quick"
+        />
+        <Button
+          label="Online Multiplayer"
+          hint="Play across phones with room codes & chat"
+          variant="secondary"
+          icon="globe"
+          onPress={() => go('/online')}
+          testID="home-online"
         />
         {/* Same switch as the setup screen's "Imposter hint", so both games follow it. */}
         <Card style={styles.hintCard}>

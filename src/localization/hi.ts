@@ -44,7 +44,7 @@ export const hi: Dictionary = {
   'home.resumeBody': 'राउंड {round} · {players}',
   'home.resume': 'जारी रखो',
   'home.abandon': 'छोड़ दो',
-  'home.wordCount': '{count}+ शब्द · {categories} कैटेगरी · 100% ऑफ़लाइन',
+  'home.wordCount': '{count}+ शब्द · {categories} कैटेगरी · ऑफ़लाइन और ऑनलाइन',
 
   'resume.title': 'गेम जारी रखें?',
   'resume.body': '{players} के साथ एक गेम अधूरा है। जहाँ छोड़ा था, वहीं से शुरू करें?',
@@ -555,7 +555,8 @@ export const hi: Dictionary = {
   'settings.resetStatsDone': 'स्टैट्स रीसेट हो गए।',
   'settings.replayTutorial': 'इंट्रो फिर से देखो',
   'settings.about': 'ऐप के बारे में',
-  'settings.privacy': 'न अकाउंट, न ऐड्स, न ट्रैकिंग। सब कुछ इसी फ़ोन में रहता है।',
+  'settings.privacy':
+    'ऑफ़लाइन गेम्स में कोई इंटरनेट, अकाउंट, ऐड या ट्रैकिंग नहीं। इंटरनेट सिर्फ़ ऑनलाइन मल्टीप्लेयर और वैकल्पिक अपडेट्स के लिए इस्तेमाल होता है।',
   'settings.version': 'वर्ज़न {version}',
   'settings.importDone': 'इम्पोर्ट हो गया! {categories} कैटेगरी, {players} प्लेयर्स।',
   'settings.exportShare': 'Imposter Party बैकअप',

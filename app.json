@@ -2,7 +2,7 @@
   "expo": {
     "name": "Imposter Party",
     "slug": "imposter-party",
-    "version": "1.4.0",
+    "version": "2.0.0",
     "scheme": "imposterparty",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -12,14 +12,14 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.imposterparty.game",
-      "buildNumber": "4",
+      "buildNumber": "5",
       "config": {
         "usesNonExemptEncryption": false
       }
     },
     "android": {
       "package": "com.imposterparty.game",
-      "versionCode": 4,
+      "versionCode": 5,
       "adaptiveIcon": {
         "backgroundColor": "#4B2BC2",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -44,6 +44,14 @@
       "favicon": "./assets/favicon.png",
       "bundler": "metro",
       "output": "single"
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "enabled": true,
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
     },
     "plugins": [
       "expo-router",
@@ -98,8 +106,9 @@
         }
       ],
       "./plugins/withReleaseSigning",
-      "./plugins/withOfflineRelease",
-      "expo-asset"
+      "expo-asset",
+      "expo-updates",
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": false

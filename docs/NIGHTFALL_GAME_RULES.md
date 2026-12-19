@@ -1,0 +1,58 @@
+# Nightfall — Official Game Rules
+
+> **Status:** Implemented in `src/game/engine/night.ts`, `src/game/engine/reducer.ts`, and `src/screens/game/NightPhase.tsx` (offline + online).
+
+Nightfall is a **word-free social deduction mode** for **5–15 players** (original IP; no copyrighted names, sounds, or assets from other games).
+
+## Allowed Role Roster (Strictly 5 Roles)
+
+1. **Civilian** (`civilian`) — No special night action. Discuss and vote out the Imposters during the day.
+2. **Imposter** (`imposter`) — Secretly selects **one independent elimination target** each night.
+3. **Healer** (`healer`) — Protects **one player** each night against all attacks.
+4. **Detective** (`detective`) — Investigates **one player** each night and privately learns whether they are an Imposter (`isImposter: true/false`).
+5. **Jester** (`jester`) — Wins (together with remaining Imposters) **only if voted out during the day**. Night eliminations do **not** trigger a Jester victory.
+
+Explicitly excluded from Nightfall: **Mr. White**, **Secret Agent** (also retired from new Chaos games), and **Undercover** (remains in Undercover mode only).
+
+## Recommended Player Counts
+
+- **5–6 players:** 1 Imposter, 1 Healer, optional Detective/Jester
+- **7–10 players:** up to 2 Imposters, 1 Healer, optional Detective/Jester
+- **11–15 players:** up to 3 Imposters, 1 Healer, optional Detective/Jester
+
+`maxImposters(n, roles) = max(0, min(3, floor((n - jester - 1) / 2)))`.
+
+## Independent Imposter Night Actions
+
+Every living Imposter submits **one independent target** per night (Imposters are **never** forced to agree on a single shared kill):
+
+- **`Imposters know each other` = ON (default):**
+  - Living Imposters privately see their active teammates' names.
+  - Teammates (and self) cannot be targeted.
+- **`Imposters know each other` = OFF:**
+  - Imposters do **not** receive teammate identities anywhere (UI, logs, API, or chat).
+  - **Every other living player is eligible — including another Imposter (friendly fire allowed!).**
+  - The private Imposter chat channel is **strictly disabled** when awareness is OFF.
+
+## Simultaneous Resolution Rules (`resolveNight`)
+
+All submitted night actions execute simultaneously:
+1. If two Imposters select **different targets**, **both** players are eliminated (unless protected).
+2. If multiple Imposters select the **same target**, that player is eliminated **only once**.
+3. An actor who is attacked during the night **still executes their already-submitted action** (e.g., Imposter A targets Imposter B while B targets Civilian C → both B and C fall; two blind Imposters targeting each other both fall).
+4. **Healer protection** blocks **all** attacks against the protected player that night, even if multiple Imposters attack them.
+   - Self-protection is allowed **at most once per round** (`healerSelfUsed`).
+   - Protecting the same player on **two consecutive nights** is forbidden (`lastHealedId`).
+   - A dead Healer cannot protect anyone.
+5. **Morning Report** announces only who was eliminated (and their role), or *"Everyone survived the night!"* — it never reveals who was attacked or protected.
+6. Dead players are permanently removed from `alive`, `voters`, night turns, and living-player chat.
+
+## Day Phase & Victory Conditions
+
+After the Morning Report (if the game hasn't ended):
+- **Discussion → Secret Vote** (`picks = 1`, abstention optional, revote on tie, random tiebreak on tied revote). No final word guess (word-free mode).
+- **Victory checks** (after every night resolution and every daytime elimination):
+  1. **Daytime Jester vote-out** (`!e.night`) → `['jester', 'imposters']` (`jesterVotedOut`).
+  2. **All Imposters eliminated** (`huntedAlive === 0`) → `['civilians']` (`allCaught`).
+  3. **Imposter parity** (`huntedAlive >= alive - huntedAlive`) → `['imposters']` (`imposterParity`).
+  4. Otherwise → start next night cycle.

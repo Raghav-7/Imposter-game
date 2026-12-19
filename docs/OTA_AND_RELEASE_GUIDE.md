@@ -1,0 +1,41 @@
+# OTA Updates & Android Release Guide
+
+## Current Configuration (v2.0.0 / versionCode 5)
+
+- **`expo-updates`** installed and configured in `app.json` plugins.
+- **`expo-secure-store`** installed for online session token storage.
+- **`eas.json`** defines `development`, `preview` (APK), and `production` (AAB) channels.
+- **`app.json`:**
+  - `version: "2.0.0"`, `android.versionCode: 5`, `ios.buildNumber: "5"`
+  - `runtimeVersion: { "policy": "appVersion" }`
+  - `updates: { "enabled": true, "checkAutomatically": "ON_LOAD", "fallbackToCacheTimeout": 0 }`
+  - `plugins/withOfflineRelease` removed from `app.json` so release builds permit `android.permission.INTERNET` for Online Multiplayer and best-effort OTA checks.
+- **Offline safety:** `fallbackToCacheTimeout: 0` ensures offline users boot **immediately** from the embedded JS bundle with zero blocking or error dialogs.
+
+## Important: Linking an EAS Project (User Action Needed)
+
+`updates.url` and `extra.eas.projectId` are intentionally **not** fabricated. Before publishing an OTA update:
+1. Sign in to a free Expo account: `npx eas-cli login`
+2. Link this repo: `npx eas-cli init` (adds `extra.eas.projectId` and `updates.url` to `app.json`).
+3. Rebuild one native APK/AAB so the linked URL is baked in.
+
+## Publishing OTA Updates (JS / Assets / Words / UI Only)
+
+- Staging test first: `npx eas-cli update --branch preview --message "Test update"`
+- Production (only when verified): `npx eas-cli update --branch production --message "Release note"`
+- **Changes requiring a new native APK/AAB (bump `version` + `versionCode`):** adding/removing native modules, changing permissions, upgrading Expo SDK/RN, changing icons/splash/signing.
+
+## Free-Tier Limits & Cost Notes
+
+- **EAS Update Free Tier** (verify current pricing before launch): \$0/mo, **1,000 MAUs** (unique installs downloading ≥1 OTA update that month; normal offline launches without updates do not count), 100 GiB bandwidth, 20 GiB storage. No surprise overage billing — updates pause once quota is hit until reset.
+- Paid Starter: \$19/mo (3,000 MAUs). Open protocol also allows self-hosting updates on Cloudflare R2/Workers later.
+
+## Building the Signed Local Release APK
+
+```bash
+npm run build:android
+```
+
+- Uses `credentials/signing.properties` (never committed, same SHA-256 keystore identity `ad40f8a8...`).
+- Output: `dist/ImposterParty-2.0.0.apk` (distinct filename — never overwrites v1.4.0).
+- Verifies package name `com.imposterparty.game`, `versionName`, `versionCode`, and signer SHA-256 before copying.

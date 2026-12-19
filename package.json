@@ -1,6 +1,6 @@
 {
   "name": "imposter-party",
-  "version": "1.4.0",
+  "version": "2.0.0",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",
@@ -21,9 +21,11 @@
     "expo-navigation-bar": "~57.0.3",
     "expo-router": "~57.0.24",
     "expo-screen-capture": "~57.0.3",
+    "expo-secure-store": "~57.0.4",
     "expo-splash-screen": "~57.0.9",
     "expo-status-bar": "~57.0.1",
     "expo-system-ui": "~57.0.4",
+    "expo-updates": "~57.0.29",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "react-native": "0.86.3",

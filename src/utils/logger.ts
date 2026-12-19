@@ -4,7 +4,7 @@
  * Never pass words, roles or game state to the logger.
  */
 const SECRET_KEYS =
-  /word|role|secret|setup|guess|intel|alt|state|round|token|session|password|key|target|heal|kill|chat|code/i;
+  /word|role|secret|setup|guess|intel|alt|state|round|token|session|password|saveKey|apiKey|privateKey|target|heal|kill|chat|code/i;
 
 function scrub(context?: Record<string, unknown>): Record<string, unknown> | undefined {
   if (!context) return undefined;
