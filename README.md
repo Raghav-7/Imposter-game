@@ -4,10 +4,10 @@
 
 Everyone secretly gets the same word — except the Imposter. Pass the phone, peek at your card, give one clue each, argue, vote, and unmask the liar. If the Imposter is caught they get one last chance to guess the word.
 
-- 100% offline — no account, no internet, no ads, no tracking, **no permissions**
-- Android first (also runs on iOS and web via Expo)
+- Offline-first pass-the-phone play — no account, no ads, no tracking — plus optional **Online Multiplayer** with room codes & live text chat
+- Android first (also runs on iOS and web via Expo), with **Expo EAS Update** OTA configured (requires linking an EAS project to publish)
 - 1,978 hand-checked words in 28 categories — big everyday topics (100+ words each) plus Indian, Tamil Nadu, Tamil Movies, Tamil Celebrities, Telugu and Malayalam cinema, Bollywood and Cricket — every word with Undercover pairs
-- English + Hindi UI
+- English + Hindi UI (100% key parity enforced by tests)
 
 ---
 
@@ -18,9 +18,10 @@ Everyone secretly gets the same word — except the Imposter. Pass the phone, pe
 | **Play styles** | **Words only** (default): the phone deals the secret words, says who starts and whether to go clockwise or anticlockwise, then you put it down — clues and discussion happen out loud — and press-and-hold to see who the Imposter was. **Full game** (Settings → How you play): clues, timers, secret voting, final guess and scores on the phone. |
 | **Voting** | **Voting On/Off** in Game settings, in either play style (Words only starts Off, Full game starts On). On: pass-the-phone secret ballot with an intro, progress, change your pick, lock in, optional **abstain**, no early results, then every candidate's votes. Off: the group decides out loud and holds for the answer. Tie rule, abstaining and the final guess live under a collapsed **Voting options**. |
 | **Several imposters** | Before a vote the group picks **how many to vote out at once** (default: all remaining, so one vote usually settles it); each ballot then asks for exactly that many names. **Caught someone out loud?** reveals players the group agreed on without a phone vote, and the rest go to the phone vote. Everyone caught in the same vote gets their own final guess. |
-| **Modes** | **Classic** (the Imposter gets no word; with the **Imposter hint** on, which is off by default, they see the category) · **Undercover** (odd one out gets a similar word, Pizza vs Burger) · **Lost** (the Imposter gets a word from another topic and doesn't know it) · **Questions** (everyone answers a question; the Imposter's is slightly different and they don't know it; 114 built-in question pairs) · **Chaos** (1–2 random twists per round). Blind was removed in 1.4.0: it was Classic with the hint off, and saved Blind settings become exactly that. |
-| **Multiple imposters** | 1–3 in any mode, auto-limited by player count (5+ players → 2, 7+ → 3). Optional "imposters know each other". |
-| **Special roles** | Optional **Detective** (learns one innocent player) and **Jester** (wins if voted out). Chaos can add a **Secret Agent** (knows one of two suspects is guilty) and a second secret word. |
+| **Modes** | **Classic** (the Imposter gets no word; with the **Imposter hint** on, which is off by default, they see the category) · **Undercover** (odd one out gets a similar word, Pizza vs Burger) · **Lost** (the Imposter gets a word from another topic and doesn't know it) · **Questions** (everyone answers a question; the Imposter's is slightly different and they don't know it; 114 built-in question pairs) · **Chaos** (1–2 random twists per round) · **Nightfall** (word-free hidden-role mode for 5–15 players: Civilian, Imposter, Healer, Detective, Jester with independent simultaneous night kills & protection). Blind was removed in 1.4.0; Secret Agent was retired from new Chaos rounds in 2.0.0 (legacy saves remain readable). |
+| **Online multiplayer** | Accessible directly from the Home screen. Supports all 6 modes, server-authoritative state with zero-leak per-player projections, Crockford Base32 room codes, session-token reconnect, host controls/transfer, simultaneous voting, Nightfall night sync, and scoped real-time text chat (`lobby`, `meeting`, aware `imposters`, `ghost`) with rate limiting and local mute. Voice chat is deferred (no fake buttons). |
+| **Multiple imposters** | 1–3 in any mode, auto-limited by player count (5+ players → 2, 7+ → 3). Optional "imposters know each other" (in Nightfall, disabling it allows accidental friendly fire). |
+| **Special roles** | Optional **Detective** (learns one innocent player in word modes; investigates one player per night in Nightfall), **Jester** (wins only if voted out during the day), and **Healer** (Nightfall only: blocks all night attacks on their target). Chaos no longer assigns Secret Agent. |
 | **Chaos twists** | Short clues · first clue one word · no repeating ideas · no physical descriptions · last player sound/gesture only · 10-second speed round · scrambled order · secret agent · imposter gets the category · two words in play |
 | **Players** | Add / rename / remove / reorder / shuffle / quick-add, duplicate & blank name validation, emoji & Unicode names, saved between games |
 | **Words** | 28 built-in categories in four groups + Random + Mixed, Easy/Medium/Hard, one topic picker (Game settings → Category, also linked from the Categories screen) with quick presets (All · Everyday · Tamil special · Movies & pop) for what each round draws from, recently-used words avoided, custom categories (create, rename, delete, paste many words at once, import/export as text) |
@@ -76,7 +77,7 @@ On Windows the script uses CMake from `CMAKE_DIR`, or from a `.tools/cmake` fold
 
 Before every release raise `expo.version` and `expo.android.versionCode` (and `ios.buildNumber`) in `app.json`. Android installs a new APK over an existing one — keeping players, settings, stats and custom categories — only when the package name (`com.imposterparty.game`) and signing key are the same and the versionCode is higher. `npm run build:android` checks the built APK's real version against `app.json`, refuses a stale `android/` folder with `--no-prebuild`, and prints the signer's SHA-256 (the release key's is `ad40f8a81803feeb1fdc663de8f1773a6361c5bcaf14e05e8fd7a4e36fc95c8e`).
 
-Distribution is by APK (plus an AAB for a Play listing). Release builds have no network access, so the app cannot check for updates itself: share the new APK, or upload the AAB to the existing Play listing, and install it over the old one.
+Distribution is by APK (plus an AAB for a Play listing). Expo EAS Update is configured in `app.json` and `eas.json` (`fallbackToCacheTimeout: 0` keeps offline startup instant), and release builds include `android.permission.INTERNET` for Online Multiplayer and best-effort OTA checks. See [docs/OTA_AND_RELEASE_GUIDE.md](docs/OTA_AND_RELEASE_GUIDE.md).
 
 ### Release signing
 
@@ -94,7 +95,7 @@ IMPOSTER_KEY_PASSWORD=…
 ## Testing
 
 ```bash
-npm test          # 261 tests across 14 suites
+npm test          # 291 tests across 18 suites
 npm run verify    # typecheck + lint + format check + tests
 ```
 
@@ -185,7 +186,7 @@ See `src/game/roles/index.ts` and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#ad
 
 ## Privacy
 
-- No accounts, analytics, ads, network calls or permissions. `android.blockedPermissions` strips permissions that libraries would otherwise add (microphone, storage, notifications…).
+- No accounts, analytics, ads or tracking. Offline pass-the-phone play makes zero game-server calls. Internet access is used only when entering **Online Multiplayer** or for best-effort **Expo Updates** checks. `android.blockedPermissions` strips unused permissions (microphone, storage, notifications…).
 - Secrets are computed only at the moment a card is shown, never logged (the logger redacts secret-looking keys and is silent in production), and saved games are XOR-masked with a per-install key (anti-peek obfuscation, not cryptography).
 - `FLAG_SECURE` is set while secrets can be on screen (no screenshots, blank recents thumbnail). Android Auto Backup is disabled.
 

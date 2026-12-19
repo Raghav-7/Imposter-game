@@ -99,6 +99,18 @@ export function ChatSheet({
             </View>
           ) : null}
 
+          {mutedLocal.length > 0 ? (
+            <Pressable
+              onPress={() => mutedLocal.forEach((id) => toggleLocalMute(id))}
+              accessibilityRole="button"
+              hitSlop={6}
+            >
+              <AppText variant="caption" tone="muted" align="center">
+                {`${mutedLocal.length} muted · Tap to unmute all`}
+              </AppText>
+            </Pressable>
+          ) : null}
+
           <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
             {messages.length === 0 ? (
               <AppText variant="caption" tone="muted" align="center" style={styles.empty}>

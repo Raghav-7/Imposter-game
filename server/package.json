@@ -6,6 +6,6 @@
   "scripts": {
     "dev:cf": "npx wrangler dev",
     "deploy:cf": "npx wrangler deploy",
-    "dev:local": "node --experimental-strip-types local-server.ts"
+    "dev:local": "npx tsc -p tsconfig.local.json && node dist/server/local-server.js"
   }
 }

@@ -39,3 +39,8 @@ npm run build:android
 - Uses `credentials/signing.properties` (never committed, same SHA-256 keystore identity `ad40f8a8...`).
 - Output: `dist/ImposterParty-2.0.0.apk` (distinct filename — never overwrites v1.4.0).
 - Verifies package name `com.imposterparty.game`, `versionName`, `versionCode`, and signer SHA-256 before copying.
+- **Gradle memory note (Windows / R8 + expo-updates):** If Gradle hits `java.lang.OutOfMemoryError: Metaspace` with the default `512m` limit, bump `android/gradle.properties` (git-ignored) to:
+  ```
+  org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m -XX:+HeapDumpOnOutOfMemoryError
+  ```
+  then run `android\gradlew.bat --stop` before re-running `npm run build:android -- --no-prebuild`.

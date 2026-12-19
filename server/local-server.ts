@@ -11,14 +11,14 @@ import crypto from 'node:crypto';
 import http from 'node:http';
 import type { Socket } from 'node:net';
 
-import { BUILT_IN_CATEGORIES, WORD_BANK } from '../src/data/words/index.ts';
-import type { WordSource } from '../src/game/types.ts';
+import { BUILT_IN_CATEGORIES, WORD_BANK } from '../src/data/words';
+import type { WordSource } from '../src/game/types';
 import {
   type ClientCommand,
   isValidRoomCode,
   type ServerMessage,
-} from '../src/online/protocol.ts';
-import { defaultCryptoProvider, generateRoomCode, RoomEngine } from '../src/online/roomEngine.ts';
+} from '../src/online/protocol';
+import { defaultCryptoProvider, generateRoomCode, RoomEngine } from '../src/online/roomEngine';
 
 const PORT = Number(process.env.PORT || 8787);
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';

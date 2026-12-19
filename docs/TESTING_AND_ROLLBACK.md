@@ -31,8 +31,30 @@ Includes:
 - `tests/state/gameStore.test.ts`, `state.test.ts`
 - `tests/ui/app.test.tsx`, `modes.test.tsx`, `voting.test.tsx`, `roleCard.test.tsx`, `secretWord.test.tsx`, `hooks.test.tsx`
 
+## Automated Test Results (v2.0.0)
+
+`npm run verify` passed:
+- `typecheck` (`tsc --noEmit`): 0 errors
+- `lint` (`expo lint`): 0 errors
+- `format:check` (`prettier`): clean
+- `test:ci` (`jest --ci --silent`): **18/18 suites, 291/291 tests passed**
+
+Live 5-client WebSocket E2E (`scripts/qa/online-ws-e2e.js` against `server/dist/server/local-server.js` on `http://localhost:8787`):
+- Passed: room create/join, lobby chat sync, private role delivery, zero wire leaks (`setup`/`actions`), Nightfall simultaneous resolution, Healer save, Detective check, civilian blocked from Imposter chat, session-token reconnect.
+
 ## Emulator QA
 
-Target AVD: `ip35` (Android 15 / API 35, `D:\ImposterGame\.avd\ip35.avd`).
+Target AVD: `ip35` (Android 15 / API 35, `emulator-5554`, `D:\ImposterGame\.avd\ip35.avd`, `-gpu swiftshader_indirect`).
 **Never target a physical phone during automated emulator tests.**
-Screenshots saved to `qa-shots/device/upgrade-v2/`.
+Screenshots saved to `qa-shots/device/upgrade-v2/` (22 PNGs):
+- Verified onboarding, fixed Home layout (`21-home-fixed.png` — footer clear of Android 3-button nav bar), 5-player setup, 3×2 mode grid (6 modes incl. Nightfall), Nightfall RoleCards (`CIVILIAN`, `IMPOSTER`, `HEALER`), Night 1 → Morning Report (`Everyone survived the night!`), Classic RoleCards, background auto-hide, `FLAG_SECURE` blacking out secret card screencaps, Online Entry screen, and airplane-mode cold start.
+- Zero `ReactNativeJS:E` or `AndroidRuntime:E` crashes during `scripts/qa/upgrade-v2-emulator.js`.
+- **Known release-APK limitation for local dev servers:** Android 15 release builds block cleartext `http://` by default (good security posture for production HTTPS/WSS Cloudflare Workers). `emulator-5554` verified TCP reachability to `10.0.2.2:8787` (`TCP_OK`), and `22-online-cleartext-blocked.png` records the expected cleartext block. Use a deployed `https://` Worker URL, a TLS tunnel, or a debug build (`expo run:android`) for live emulator-to-local-server testing.
+
+## Wi-Fi Demo Phone Status
+
+Authorized demo phone `192.168.1.13:5555` (Redmi Note 5, MIUI) returned `Failure [INSTALL_FAILED_USER_RESTRICTED: Install canceled by user]` on install attempts. Unlock the phone, enable **Developer options → Install via USB** (or tap **Allow** on the MIUI prompt), and run:
+
+```powershell
+adb -s 192.168.1.13:5555 install -r dist/ImposterParty-2.0.0.apk
+```
