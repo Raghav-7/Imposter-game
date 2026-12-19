@@ -1,5 +1,6 @@
 export * from './types';
 export * from './engine/config';
+export * from './engine/night';
 export * from './engine/outcome';
 export * from './engine/reducer';
 export * from './engine/rng';

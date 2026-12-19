@@ -14,16 +14,28 @@ export const TRANSITIONS: Readonly<Record<Phase, readonly Phase[]>> = {
   // ROLE_REVEAL → ROLE_REVEAL_INTRO covers both "next player" and "hide again" (background/back).
   ROLE_REVEAL: ['ROLE_REVEAL_INTRO', 'REVEAL_COMPLETE', 'IDLE'],
   // Words-only style talks out loud on REVEAL_COMPLETE, then votes (voting on) or shows the answer.
-  REVEAL_COMPLETE: ['CLUE_PHASE', 'ANSWER', 'VOTING', 'ELIMINATION', 'IDLE'],
+  REVEAL_COMPLETE: ['CLUE_PHASE', 'NIGHT_INTRO', 'ANSWER', 'VOTING', 'ELIMINATION', 'IDLE'],
   CLUE_PHASE: ['CLUE_PHASE', 'DISCUSSION', 'IDLE'],
+  NIGHT_INTRO: ['NIGHT_TURN', 'IDLE'],
+  NIGHT_TURN: ['NIGHT_TURN', 'NIGHT_REPORT', 'IDLE'],
+  NIGHT_REPORT: ['DISCUSSION', 'ROUND_RESULT', 'IDLE'],
   // Full game with voting off ends on the answer screen instead of a vote; ELIMINATION = decided
   // out loud (also from REVEAL_COMPLETE).
   DISCUSSION: ['VOTING', 'ANSWER', 'ELIMINATION', 'IDLE'],
   VOTING: ['VOTING', 'VOTE_RESULT', 'IDLE'],
   // A vote with nobody out (everyone abstained) goes straight to the result or the next hunt step.
-  VOTE_RESULT: ['VOTING', 'ELIMINATION', 'ROUND_RESULT', 'CLUE_PHASE', 'DISCUSSION', 'REVEAL_COMPLETE', 'IDLE'],
-  // REVEAL_COMPLETE = the words-only hunt continues out loud.
-  ELIMINATION: ['IMPOSTER_GUESS', 'ROUND_RESULT', 'CLUE_PHASE', 'DISCUSSION', 'REVEAL_COMPLETE', 'IDLE'],
+  VOTE_RESULT: [
+    'VOTING',
+    'ELIMINATION',
+    'ROUND_RESULT',
+    'CLUE_PHASE',
+    'DISCUSSION',
+    'REVEAL_COMPLETE',
+    'NIGHT_INTRO',
+    'IDLE',
+  ],
+  // REVEAL_COMPLETE = the words-only hunt continues out loud; NIGHT_INTRO = Nightfall next cycle.
+  ELIMINATION: ['IMPOSTER_GUESS', 'ROUND_RESULT', 'CLUE_PHASE', 'DISCUSSION', 'REVEAL_COMPLETE', 'NIGHT_INTRO', 'IDLE'],
   IMPOSTER_GUESS: ['IMPOSTER_GUESS', 'ROUND_RESULT', 'CLUE_PHASE', 'DISCUSSION', 'REVEAL_COMPLETE', 'IDLE'],
   // Words only has no scoreboard: the next round starts from the result.
   ROUND_RESULT: ['SCOREBOARD', 'WORD_GENERATED', 'IDLE'],
@@ -43,6 +55,9 @@ export const IN_GAME_PHASES: readonly Phase[] = [
   'ROLE_REVEAL',
   'REVEAL_COMPLETE',
   'CLUE_PHASE',
+  'NIGHT_INTRO',
+  'NIGHT_TURN',
+  'NIGHT_REPORT',
   'DISCUSSION',
   'VOTING',
   'VOTE_RESULT',
@@ -59,7 +74,7 @@ export function isInGame(phase: Phase): boolean {
 }
 
 /** Phases during which secret information may be on screen. */
-export const SENSITIVE_PHASES: readonly Phase[] = ['ROLE_REVEAL', 'VOTING', 'IMPOSTER_GUESS'];
+export const SENSITIVE_PHASES: readonly Phase[] = ['ROLE_REVEAL', 'NIGHT_TURN', 'VOTING', 'IMPOSTER_GUESS'];
 
 /**
  * When a saved game is restored, never land directly on a visible secret:

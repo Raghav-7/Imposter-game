@@ -25,9 +25,9 @@ async function revealAndRead() {
 }
 
 describe('Game settings', () => {
-  it('five modes; Questions hides topics and difficulty; the hint switch only where it applies', async () => {
+  it('six modes; Questions hides topics and difficulty; the hint switch only where it applies', async () => {
     await renderApp('/setup/config');
-    for (const id of ['classic', 'undercover', 'lost', 'questions', 'chaos'])
+    for (const id of ['classic', 'undercover', 'lost', 'questions', 'chaos', 'nightfall'])
       expect(screen.getByTestId(`mode-${id}`)).toBeTruthy();
     expect(screen.queryByTestId('mode-blind')).toBeNull();
 

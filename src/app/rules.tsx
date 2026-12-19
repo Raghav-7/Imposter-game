@@ -19,6 +19,7 @@ const SECTIONS = [
   'questions',
   'multi',
   'chaos',
+  'nightfall',
   'voting',
   'tie',
   'guess',

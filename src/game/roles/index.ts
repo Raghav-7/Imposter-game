@@ -23,6 +23,7 @@ export interface RoleDefinition {
 export const ROLES: Readonly<Record<RoleId, RoleDefinition>> = {
   civilian: { id: 'civilian', team: 'civilians', receives: 'main', hunted: false, emoji: '🙂' },
   detective: { id: 'detective', team: 'civilians', receives: 'main', hunted: false, emoji: '🔍' },
+  healer: { id: 'healer', team: 'civilians', receives: 'none', hunted: false, emoji: '🛡️' },
   agent: { id: 'agent', team: 'civilians', receives: 'main', hunted: false, emoji: '🕶️' },
   jester: { id: 'jester', team: 'jester', receives: 'main', hunted: false, emoji: '🃏' },
   imposter: { id: 'imposter', team: 'imposters', receives: 'none', hunted: true, emoji: '🎭' },

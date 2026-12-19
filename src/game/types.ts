@@ -7,9 +7,9 @@ export interface Player {
   name: string;
 }
 
-export type GameModeId = 'classic' | 'undercover' | 'lost' | 'questions' | 'chaos';
+export type GameModeId = 'classic' | 'undercover' | 'lost' | 'questions' | 'chaos' | 'nightfall';
 
-export type RoleId = 'civilian' | 'imposter' | 'undercover' | 'detective' | 'jester' | 'agent';
+export type RoleId = 'civilian' | 'imposter' | 'undercover' | 'detective' | 'jester' | 'agent' | 'healer';
 
 export type Team = 'civilians' | 'imposters' | 'jester';
 
@@ -66,7 +66,7 @@ export interface GameConfig {
   impostersSeeTeammates: boolean;
   /** Undercover mode: does the undercover player know they are undercover? */
   undercoverAware: boolean;
-  roles: { detective: boolean; jester: boolean };
+  roles: { detective: boolean; jester: boolean; healer?: boolean };
   /** Chaos mode: how many random modifiers per round (1 or 2). */
   chaosModifierCount: 1 | 2;
   scoring: ScoringConfig;
@@ -178,6 +178,40 @@ export interface Elimination {
   vote: number;
   /** The group decided out loud instead of voting on the phone. */
   outLoud: boolean;
+  /** True when eliminated during a Nightfall night phase (never triggers a Jester vote-out win). */
+  night?: boolean;
+}
+
+export type NightAction =
+  | { kind: 'eliminate'; targetId: PlayerId }
+  | { kind: 'protect'; targetId: PlayerId }
+  | { kind: 'investigate'; targetId: PlayerId }
+  | { kind: 'watch' };
+
+export interface NightOutcome {
+  cycle: number;
+  /** Unique players eliminated this night (0, 1, 2, or 3). */
+  eliminated: PlayerId[];
+  /** Number of attacks blocked by the Healer (never reveals who was targeted or healed). */
+  blockedCount: number;
+  /** Roles of players eliminated this night. */
+  reports: { playerId: PlayerId; role: RoleId }[];
+}
+
+export interface NightState {
+  cycle: number;
+  /** Shuffled order of living players for offline pass-the-phone turns. */
+  order: PlayerId[];
+  turnIndex: number;
+  /** Submitted night actions for the current cycle. Never broadcast verbatim online. */
+  actions: Record<PlayerId, NightAction>;
+  /** Healer may self-protect at most once per round. */
+  healerSelfUsed: boolean;
+  /** Healer cannot protect the same player on consecutive nights. */
+  lastHealedId: PlayerId | null;
+  /** Per-detective private investigation history (targetId → isImposter). */
+  detectiveResults: Record<PlayerId, { targetId: PlayerId; isImposter: boolean }[]>;
+  lastOutcome: NightOutcome | null;
 }
 
 export interface Guess {
@@ -188,7 +222,7 @@ export interface Guess {
   acceptedByGroup: boolean;
 }
 
-export type ResultReason = 'allCaught' | 'imposterSurvived' | 'imposterGuessed' | 'jesterVotedOut';
+export type ResultReason = 'allCaught' | 'imposterSurvived' | 'imposterGuessed' | 'jesterVotedOut' | 'imposterParity';
 
 export interface ScoreLine {
   playerId: PlayerId;
@@ -223,6 +257,8 @@ export interface RoundState {
   result: RoundResult | null;
   /** Players who re-checked their secret mid-round (shown publicly to discourage cheating). */
   peeks: PlayerId[];
+  /** Nightfall mode state; null for all word/question modes. */
+  night?: NightState | null;
 }
 
 export type Phase =
@@ -234,6 +270,9 @@ export type Phase =
   | 'ROLE_REVEAL'
   | 'REVEAL_COMPLETE'
   | 'CLUE_PHASE'
+  | 'NIGHT_INTRO'
+  | 'NIGHT_TURN'
+  | 'NIGHT_REPORT'
   | 'DISCUSSION'
   | 'VOTING'
   | 'VOTE_RESULT'
@@ -268,8 +307,8 @@ export interface GameState {
 /** What a single player is allowed to see during their private reveal. */
 export interface SecretView {
   playerId: PlayerId;
-  /** A secret word, or (Questions mode) a question to answer. */
-  contentKind: 'word' | 'question';
+  /** A secret word, a question to answer, or Nightfall (no secret word). */
+  contentKind: 'word' | 'question' | 'nightfall';
   /** The role card to show. An unaware undercover sees "civilian". */
   shownRole: RoleId;
   word: string | null;

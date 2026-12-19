@@ -1,0 +1,316 @@
+import {
+  allNightActionsIn,
+  createNightState,
+  createRng,
+  createRoundSetup,
+  eligibleNightTargets,
+  evaluateNightfallWin,
+  gameReducer,
+  getNextStep,
+  getSecretView,
+  isHunted,
+  resolveNight,
+  seedFromNumber,
+  submitNightAction,
+  validateSetup,
+  type GameState,
+  type PlayerId,
+} from '../../src/game';
+import { decodeSave, encodeSave } from '../../src/game/engine/persist';
+import {
+  apply,
+  builtInSource,
+  config,
+  idsWithRole,
+  makePlayers,
+  revealAll,
+  startGame,
+  voteAll,
+  voteFor,
+} from '../helpers';
+
+const nfConfig = (overrides = {}) =>
+  config({
+    mode: 'nightfall',
+    playStyle: 'full',
+    voting: true,
+    impostersSeeTeammates: true,
+    roles: { detective: true, jester: true, healer: true },
+    ...overrides,
+  });
+
+function enterNight(s: GameState, seed = 7): GameState {
+  let st = s.phase === 'WORD_GENERATED' ? revealAll(s) : s;
+  st = apply(st, { type: 'START_NIGHT', seed: seedFromNumber(seed) });
+  return apply(st, { type: 'BEGIN_NIGHT_TURNS' });
+}
+
+describe('Nightfall setup and role roster', () => {
+  it('enforces 5–15 players and uses ONLY Civilian, Imposter, Healer, Detective, Jester', () => {
+    const src = builtInSource();
+    expect(validateSetup(makePlayers(4), nfConfig(), src)).toContain('tooFewPlayers');
+    expect(validateSetup(makePlayers(16), nfConfig(), src)).toContain('tooManyPlayers');
+    expect(
+      validateSetup(makePlayers(5), nfConfig({ roles: { detective: false, jester: false, healer: true } }), src),
+    ).toEqual([]);
+    const allowed = new Set(['civilian', 'imposter', 'healer', 'detective', 'jester']);
+    for (let seed = 1; seed <= 50; seed++) {
+      const s = startGame(makePlayers(10), nfConfig({ imposterCount: 2 }), seed);
+      const roles = Object.values(s.round!.setup.roles);
+      for (const r of roles) expect(allowed.has(r)).toBe(true);
+      expect(roles.filter((r) => r === 'imposter')).toHaveLength(2);
+      expect(roles.filter((r) => r === 'healer')).toHaveLength(1);
+      expect(roles.filter((r) => r === 'detective')).toHaveLength(1);
+      expect(roles.filter((r) => r === 'jester')).toHaveLength(1);
+    }
+  });
+
+  it('teammate awareness ON hides teammates from non-imposters and blocks friendly fire', () => {
+    const s = enterNight(startGame(makePlayers(8), nfConfig({ imposterCount: 2, impostersSeeTeammates: true })));
+    const [imp1, imp2] = idsWithRole(s, 'imposter') as [PlayerId, PlayerId];
+    const civ = idsWithRole(s, 'civilian')[0]!;
+    expect(getSecretView(s, imp1)!.teammateNames).toHaveLength(1);
+    expect(getSecretView(s, civ)!.teammateNames).toEqual([]);
+    const t1 = eligibleNightTargets(s.round!, s.config, imp1);
+    expect(t1).not.toContain(imp1);
+    expect(t1).not.toContain(imp2);
+  });
+
+  it('teammate awareness OFF exposes no teammates and ALLOWS friendly fire', () => {
+    const s = enterNight(startGame(makePlayers(8), nfConfig({ imposterCount: 2, impostersSeeTeammates: false })));
+    const [imp1, imp2] = idsWithRole(s, 'imposter') as [PlayerId, PlayerId];
+    expect(getSecretView(s, imp1)!.teammateNames).toEqual([]);
+    expect(getSecretView(s, imp2)!.teammateNames).toEqual([]);
+    const t1 = eligibleNightTargets(s.round!, s.config, imp1);
+    expect(t1).not.toContain(imp1);
+    expect(t1).toContain(imp2); // Friendly fire explicitly permitted!
+  });
+});
+
+describe('Nightfall simultaneous night resolution', () => {
+  it('two imposters targeting DIFFERENT players eliminate both in the same night', () => {
+    const s = enterNight(startGame(makePlayers(8), nfConfig({ imposterCount: 2, impostersSeeTeammates: true })));
+    const [imp1, imp2] = idsWithRole(s, 'imposter') as [PlayerId, PlayerId];
+    const [c1, c2] = idsWithRole(s, 'civilian') as [PlayerId, PlayerId];
+    const healer = idsWithRole(s, 'healer')[0]!;
+    const det = idsWithRole(s, 'detective')[0]!;
+    const jester = idsWithRole(s, 'jester')[0]!;
+    let r = s.round!;
+    r = submitNightAction(r, s.config, imp1, { kind: 'eliminate', targetId: c1 }, false);
+    r = submitNightAction(r, s.config, imp2, { kind: 'eliminate', targetId: c2 }, false);
+    r = submitNightAction(r, s.config, healer, { kind: 'protect', targetId: jester }, false);
+    r = submitNightAction(r, s.config, det, { kind: 'investigate', targetId: imp1 }, false);
+    r = submitNightAction(r, s.config, jester, { kind: 'watch' }, false);
+    for (const c of idsWithRole(s, 'civilian')) {
+      r = submitNightAction(r, s.config, c, { kind: 'watch' }, false);
+    }
+    expect(allNightActionsIn(r.night!, r.alive)).toBe(true);
+    const out = resolveNight(r, s.config);
+    expect(out.night!.lastOutcome!.eliminated.sort()).toEqual([c1, c2].sort());
+    expect(out.alive).not.toContain(c1);
+    expect(out.alive).not.toContain(c2);
+    expect(out.night!.detectiveResults[det]).toEqual([{ targetId: imp1, isImposter: true }]);
+  });
+
+  it('two imposters targeting the SAME player eliminate them only ONCE', () => {
+    const s = enterNight(startGame(makePlayers(8), nfConfig({ imposterCount: 2 })));
+    const [imp1, imp2] = idsWithRole(s, 'imposter') as [PlayerId, PlayerId];
+    const victim = idsWithRole(s, 'civilian')[0]!;
+    let r = s.round!;
+    r = submitNightAction(r, s.config, imp1, { kind: 'eliminate', targetId: victim }, false);
+    r = submitNightAction(r, s.config, imp2, { kind: 'eliminate', targetId: victim }, false);
+    const out = resolveNight(r, s.config);
+    expect(out.night!.lastOutcome!.eliminated).toEqual([victim]);
+  });
+
+  it('Healer blocks MULTIPLE attacks on the same protected player', () => {
+    const s = enterNight(startGame(makePlayers(8), nfConfig({ imposterCount: 2 })));
+    const [imp1, imp2] = idsWithRole(s, 'imposter') as [PlayerId, PlayerId];
+    const healer = idsWithRole(s, 'healer')[0]!;
+    const target = idsWithRole(s, 'civilian')[0]!;
+    let r = s.round!;
+    r = submitNightAction(r, s.config, imp1, { kind: 'eliminate', targetId: target }, false);
+    r = submitNightAction(r, s.config, imp2, { kind: 'eliminate', targetId: target }, false);
+    r = submitNightAction(r, s.config, healer, { kind: 'protect', targetId: target }, false);
+    const out = resolveNight(r, s.config);
+    expect(out.night!.lastOutcome!.eliminated).toEqual([]);
+    expect(out.night!.lastOutcome!.blockedCount).toBe(2);
+    expect(out.alive).toContain(target);
+  });
+
+  it('friendly fire ON (awareness OFF): two imposters targeting EACH OTHER both die simultaneously', () => {
+    const s = enterNight(startGame(makePlayers(8), nfConfig({ imposterCount: 2, impostersSeeTeammates: false })));
+    const [imp1, imp2] = idsWithRole(s, 'imposter') as [PlayerId, PlayerId];
+    let r = s.round!;
+    r = submitNightAction(r, s.config, imp1, { kind: 'eliminate', targetId: imp2 }, false);
+    r = submitNightAction(r, s.config, imp2, { kind: 'eliminate', targetId: imp1 }, false);
+    const out = resolveNight(r, s.config);
+    expect(out.night!.lastOutcome!.eliminated.sort()).toEqual([imp1, imp2].sort());
+    expect(evaluateNightfallWin(out)).toEqual({ kind: 'result', winners: ['civilians'], reason: 'allCaught' });
+  });
+
+  it('friendly fire ON: imposter A kills imposter B while B kills civilian C — BOTH resolve!', () => {
+    const s = enterNight(startGame(makePlayers(8), nfConfig({ imposterCount: 2, impostersSeeTeammates: false })));
+    const [imp1, imp2] = idsWithRole(s, 'imposter') as [PlayerId, PlayerId];
+    const civ = idsWithRole(s, 'civilian')[0]!;
+    let r = s.round!;
+    r = submitNightAction(r, s.config, imp1, { kind: 'eliminate', targetId: imp2 }, false);
+    r = submitNightAction(r, s.config, imp2, { kind: 'eliminate', targetId: civ }, false);
+    const out = resolveNight(r, s.config);
+    expect(out.night!.lastOutcome!.eliminated.sort()).toEqual([imp2, civ].sort());
+  });
+
+  it('Healer self-protect works once and forbids consecutive repeats; dead healer cannot protect', () => {
+    const s = enterNight(startGame(makePlayers(7), nfConfig({ imposterCount: 1 })));
+    const healer = idsWithRole(s, 'healer')[0]!;
+    const imp = idsWithRole(s, 'imposter')[0]!;
+    let r = s.round!;
+    r = submitNightAction(r, s.config, healer, { kind: 'protect', targetId: healer }, false);
+    r = submitNightAction(r, s.config, imp, { kind: 'eliminate', targetId: healer }, false);
+    r = resolveNight(r, s.config);
+    expect(r.alive).toContain(healer);
+    expect(r.night!.healerSelfUsed).toBe(true);
+    expect(r.night!.lastHealedId).toBe(healer);
+
+    // Next night: cannot self-protect again or repeat lastHealedId.
+    r = { ...r, night: createNightState(r.alive, 2, seedFromNumber(2), r.night) };
+    expect(eligibleNightTargets(r, s.config, healer)).not.toContain(healer);
+
+    // If healer is eliminated, they have zero eligible targets.
+    r = { ...r, alive: r.alive.filter((id) => id !== healer) };
+    expect(eligibleNightTargets(r, s.config, healer)).toEqual([]);
+  });
+
+  it('Jester killed at NIGHT does NOT win; Jester VOTED OUT in daytime DOES win', () => {
+    const s1 = enterNight(startGame(makePlayers(7), nfConfig({ imposterCount: 1 })));
+    const imp1 = idsWithRole(s1, 'imposter')[0]!;
+    const jester1 = idsWithRole(s1, 'jester')[0]!;
+    let r1 = submitNightAction(s1.round!, s1.config, imp1, { kind: 'eliminate', targetId: jester1 }, false);
+    r1 = resolveNight(r1, s1.config);
+    expect(r1.night!.lastOutcome!.eliminated).toEqual([jester1]);
+    expect(evaluateNightfallWin(r1)).toEqual({ kind: 'continue' });
+
+    // Daytime vote-out of Jester DOES trigger jesterVotedOut.
+    let s2 = enterNight(startGame(makePlayers(7), nfConfig({ imposterCount: 1 })));
+    const jester2 = idsWithRole(s2, 'jester')[0]!;
+    for (const actorId of s2.round!.night!.order) {
+      const role = s2.round!.setup.roles[actorId]!;
+      const targets = eligibleNightTargets(s2.round!, s2.config, actorId);
+      const action =
+        role === 'imposter'
+          ? ({ kind: 'eliminate', targetId: targets.find((x) => x !== jester2)! } as const)
+          : role === 'healer'
+            ? ({ kind: 'protect', targetId: targets[0]! } as const)
+            : role === 'detective'
+              ? ({ kind: 'investigate', targetId: targets[0]! } as const)
+              : ({ kind: 'watch' } as const);
+      s2 = apply(s2, { type: 'SUBMIT_NIGHT_ACTION', actorId, action });
+    }
+    s2 = apply(s2, { type: 'RESOLVE_NIGHT' });
+    s2 = apply(s2, { type: 'ACK_NIGHT_REPORT' });
+    s2 = voteAll(
+      s2,
+      voteFor(() => jester2),
+    );
+    s2 = apply(s2, { type: 'CONFIRM_ELIMINATION' });
+    expect(getNextStep(s2)).toEqual({ kind: 'result', winners: ['jester', 'imposters'], reason: 'jesterVotedOut' });
+  });
+
+  it('imposter parity triggers immediately after night elimination', () => {
+    const s = enterNight(
+      startGame(
+        makePlayers(6),
+        nfConfig({ imposterCount: 2, roles: { detective: false, jester: false, healer: true } }),
+      ),
+    );
+    const [imp1, imp2] = idsWithRole(s, 'imposter') as [PlayerId, PlayerId];
+    const [c1, c2] = idsWithRole(s, 'civilian') as [PlayerId, PlayerId];
+    let r = submitNightAction(s.round!, s.config, imp1, { kind: 'eliminate', targetId: c1 }, false);
+    r = submitNightAction(r, s.config, imp2, { kind: 'eliminate', targetId: c2 }, false);
+    r = resolveNight(r, s.config);
+    // 2 imposters vs 2 non-imposters remaining → parity!
+    expect(evaluateNightfallWin(r)).toEqual({ kind: 'result', winners: ['imposters'], reason: 'imposterParity' });
+  });
+
+  it('round-trips Nightfall active save safely', () => {
+    const s = enterNight(startGame(makePlayers(6), nfConfig({ imposterCount: 1 })));
+    const key = 'nightfall-save-key-0123456789';
+    const restored = decodeSave(encodeSave(s, key), key);
+    expect(restored).toEqual(s);
+    expect(gameReducer(s, { type: 'VOTE_OUT_LOUD', playerIds: [s.round!.alive[0]!] })).toBe(s);
+  });
+
+  it('seeded simulation: 200 random full Nightfall games terminate cleanly with valid winners', () => {
+    const rng = createRng(seedFromNumber(2026));
+    const src = builtInSource();
+    for (let i = 0; i < 200; i++) {
+      const n = 5 + rng.int(11); // 5..15
+      const maxI = Math.min(3, Math.floor((n - 2) / 2));
+      const cfg = nfConfig({
+        imposterCount: 1 + rng.int(maxI),
+        impostersSeeTeammates: rng.int(2) === 0,
+        roles: { healer: rng.int(4) !== 0, detective: rng.int(2) === 0, jester: rng.int(2) === 0 },
+      });
+      const res = createRoundSetup(makePlayers(n), cfg, src, seedFromNumber(i + 1));
+      if (!res.ok) throw new Error(res.errors.join(','));
+      let s = revealAll(
+        apply(
+          {
+            phase: 'IDLE',
+            sessionId: '',
+            players: [],
+            config: cfg,
+            round: null,
+            scores: {},
+            roundsPlayed: 0,
+            history: [],
+          },
+          {
+            type: 'START_GAME',
+            players: makePlayers(n),
+            config: cfg,
+            setup: res.setup,
+            roundId: `nf${i}`,
+            sessionId: `s${i}`,
+          },
+        ),
+      );
+      for (let cycle = 0; cycle < 30 && s.phase !== 'ROUND_RESULT'; cycle++) {
+        s = apply(s, { type: 'START_NIGHT', seed: seedFromNumber(i * 100 + cycle) });
+        s = apply(s, { type: 'BEGIN_NIGHT_TURNS' });
+        for (const actorId of s.round!.night!.order) {
+          const role = s.round!.setup.roles[actorId]!;
+          const targets = eligibleNightTargets(s.round!, s.config, actorId);
+          const target = targets[rng.int(targets.length)];
+          const action =
+            role === 'imposter' && target
+              ? ({ kind: 'eliminate', targetId: target } as const)
+              : role === 'healer' && target
+                ? ({ kind: 'protect', targetId: target } as const)
+                : role === 'detective' && target
+                  ? ({ kind: 'investigate', targetId: target } as const)
+                  : ({ kind: 'watch' } as const);
+          s = apply(s, { type: 'SUBMIT_NIGHT_ACTION', actorId, action });
+        }
+        s = apply(s, { type: 'RESOLVE_NIGHT' });
+        const afterNight = getNextStep(s);
+        if (afterNight.kind === 'result') {
+          s = apply(s, { type: 'FINISH_ROUND' });
+          break;
+        }
+        s = apply(s, { type: 'ACK_NIGHT_REPORT' });
+        s = voteAll(s, (_v, t) => t[rng.int(t.length)]!, i * 100 + cycle);
+        if (s.round!.lastVote!.needsRevote) {
+          s = apply(s, { type: 'START_REVOTE' });
+          s = voteAll(s, (_v, t) => t[rng.int(t.length)]!, i * 100 + cycle + 1);
+        }
+        if (!s.round!.lastVote!.nobodyOut) s = apply(s, { type: 'CONFIRM_ELIMINATION' });
+        const afterDay = getNextStep(s);
+        if (afterDay.kind === 'result') s = apply(s, { type: 'FINISH_ROUND' });
+      }
+      expect(s.phase).toBe('ROUND_RESULT');
+      const huntedLeft = s.round!.alive.filter((id) => isHunted(s.round!.setup.roles[id]!)).length;
+      if (s.round!.result!.reason === 'allCaught') expect(huntedLeft).toBe(0);
+    }
+  });
+});

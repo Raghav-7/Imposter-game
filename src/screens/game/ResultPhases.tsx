@@ -29,6 +29,7 @@ export function winnerHeadline(winners: readonly Team[], mode: GameState['config
 /** Why the round ended, worded for the mode (Undercover and Questions have their own lines). */
 function reasonKey(reason: ResultReason, mode: GameState['config']['mode']): TranslationKey {
   if (reason === 'jesterVotedOut') return 'win.reason.jesterVotedOut';
+  if (reason === 'imposterParity') return 'win.reason.imposterParity';
   if (mode === 'undercover') return `win.reason.${reason}.undercover` as TranslationKey;
   if (mode === 'questions' && reason !== 'imposterSurvived') return `win.reason.${reason}.questions` as TranslationKey;
   return `win.reason.${reason}` as TranslationKey;
@@ -90,9 +91,11 @@ export function RoundResultPhase({ state }: { state: GameState }) {
         </AppText>
       </PopIn>
 
-      <FadeIn delay={250}>
-        <WordsCard state={state} testID="round-word" />
-      </FadeIn>
+      {state.config.mode !== 'nightfall' ? (
+        <FadeIn delay={250}>
+          <WordsCard state={state} testID="round-word" />
+        </FadeIn>
+      ) : null}
 
       <FadeIn delay={400}>
         <AppText variant="label" tone="muted" style={styles.sectionLabel}>
@@ -289,7 +292,7 @@ export function GameCompletePhase({ state }: { state: GameState }) {
                   #{h.number}
                 </AppText>
                 <AppText variant="bodyStrong" numberOfLines={1} style={styles.flex}>
-                  {h.word}
+                  {state.config.mode === 'nightfall' ? t('mode.nightfall.name') : h.word}
                   {h.altWord ? ` / ${h.altWord}` : ''}
                 </AppText>
                 <AppText

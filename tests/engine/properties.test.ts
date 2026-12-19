@@ -24,10 +24,12 @@ import { builtInSource, config, makePlayers, playRoundToResult, startGame, type 
 
 const src = builtInSource();
 
+const WORD_MODES = MODE_ORDER.filter((m) => m !== 'nightfall');
+
 const arbConfig = fc
   .record({
     n: fc.integer({ min: 3, max: 20 }),
-    mode: fc.constantFrom<GameModeId>(...MODE_ORDER),
+    mode: fc.constantFrom<GameModeId>(...WORD_MODES),
     imposterRequest: fc.integer({ min: 1, max: 3 }),
     category: fc.constantFrom('random', 'mixed', ...BUILT_IN_CATEGORY_IDS),
     difficulty: fc.constantFrom('easy' as const, 'medium' as const, 'hard' as const),
@@ -40,7 +42,7 @@ const arbConfig = fc
     seed: fc.integer({ min: 0, max: 2 ** 31 - 1 }),
   })
   .map((r) => {
-    const roles = { jester: r.jester && r.n >= 4, detective: r.detective };
+    const roles = { jester: r.jester && r.n >= 4, detective: r.detective, healer: true };
     const imposterCount = Math.max(1, Math.min(r.imposterRequest, maxImposters(r.n, { roles })));
     const cfg: GameConfig = config({
       mode: r.mode,

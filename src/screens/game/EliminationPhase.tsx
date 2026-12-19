@@ -11,7 +11,7 @@ import { isHunted } from '../../game/roles';
 import type { Elimination, GameState, RoleId } from '../../game/types';
 import { haptic } from '../../haptics';
 import { type TranslationKey, useT } from '../../localization';
-import { dispatch } from '../../state/gameStore';
+import { dispatch, startNight } from '../../state/gameStore';
 import { SPACE } from '../../theme';
 import { useReducedMotion } from '../../theme/motion';
 
@@ -20,6 +20,7 @@ const ROLE_LINE: Record<RoleId, TranslationKey> = {
   undercover: 'elim.undercover',
   civilian: 'elim.civilian',
   detective: 'elim.detective',
+  healer: 'elim.healer',
   agent: 'elim.agent',
   jester: 'elim.jester',
 };
@@ -219,6 +220,9 @@ function StepActions({ state, step }: { state: GameState; step: NextStep }) {
  */
 export function HuntActions({ state }: { state: GameState }) {
   const t = useT();
+  if (state.config.mode === 'nightfall') {
+    return <Button label={t('night.nextNight')} icon="moon" onPress={startNight} testID="elim-next-night" />;
+  }
   if (state.config.playStyle === 'simple') {
     return (
       <Button

@@ -61,6 +61,8 @@ export default function ConfigScreen() {
   const isCustom = config.categoryId.startsWith('custom:');
   // Questions mode has its own question list: no topics, no difficulty.
   const questions = config.mode === 'questions';
+  // Nightfall has no secret words, categories, difficulty, final guess, or voting-off toggle.
+  const nightfall = config.mode === 'nightfall';
   const hiddenLabel = config.mode === 'undercover' ? t('config.undercovers') : t('config.imposters');
   const countLabel = (c: number) =>
     config.mode === 'undercover'
@@ -179,6 +181,12 @@ export default function ConfigScreen() {
             {t('config.questionsNote')}
           </AppText>
         </Card>
+      ) : nightfall ? (
+        <Card style={styles.note}>
+          <AppText variant="caption" tone="muted" testID="config-nightfall-note">
+            {t('config.nightfallNote')}
+          </AppText>
+        </Card>
       ) : (
         <>
           <SectionTitle>{t('config.category')}</SectionTitle>
@@ -223,7 +231,7 @@ export default function ConfigScreen() {
         </>
       )}
 
-      {full ? (
+      {full && !nightfall ? (
         <>
           <SectionTitle>{t('config.timers')}</SectionTitle>
           <AppText variant="caption" tone="muted" style={styles.subLabel}>
@@ -252,17 +260,19 @@ export default function ConfigScreen() {
       ) : null}
 
       {/* The switch itself is labelled "Voting", so it needs no section heading of its own. */}
-      <Card style={[styles.listCard, styles.votingCard]}>
-        <ToggleRow
-          icon="🗳️"
-          label={t('config.voting')}
-          hint={voting ? t('config.votingOn') : t('config.votingOff')}
-          value={voting}
-          onChange={(v) => set({ voting: v })}
-          testID="config-voting"
-        />
-      </Card>
-      {voting ? (
+      {!nightfall ? (
+        <Card style={[styles.listCard, styles.votingCard]}>
+          <ToggleRow
+            icon="🗳️"
+            label={t('config.voting')}
+            hint={voting ? t('config.votingOn') : t('config.votingOff')}
+            value={voting}
+            onChange={(v) => set({ voting: v })}
+            testID="config-voting"
+          />
+        </Card>
+      ) : null}
+      {voting || nightfall ? (
         <>
           <Pressable
             onPress={() => setVotingOptions((o) => !o)}
@@ -298,13 +308,15 @@ export default function ConfigScreen() {
                   onChange={(v) => set({ allowAbstain: v })}
                   testID="config-abstain"
                 />
-                <ToggleRow
-                  label={t('config.finalGuess')}
-                  value={config.finalGuess}
-                  onChange={(v) => set({ finalGuess: v })}
-                />
+                {!nightfall ? (
+                  <ToggleRow
+                    label={t('config.finalGuess')}
+                    value={config.finalGuess}
+                    onChange={(v) => set({ finalGuess: v })}
+                  />
+                ) : null}
               </Card>
-              {config.finalGuess ? (
+              {config.finalGuess && !nightfall ? (
                 <>
                   <AppText variant="caption" tone="muted" style={styles.subLabel}>
                     {t('config.guessStyle')}
@@ -327,10 +339,20 @@ export default function ConfigScreen() {
 
       <SectionTitle hint={t('config.rolesHint')}>{t('config.roles')}</SectionTitle>
       <Card style={styles.listCard}>
+        {nightfall ? (
+          <ToggleRow
+            icon="🛡️"
+            label={t('role.healer')}
+            hint={t('role.healer.desc')}
+            value={config.roles.healer ?? true}
+            onChange={(v) => set({ roles: { ...config.roles, healer: v } })}
+            testID="config-healer"
+          />
+        ) : null}
         <ToggleRow
           icon="🔍"
           label={t('role.detective')}
-          hint={t('role.detective.desc')}
+          hint={nightfall ? t('role.detective.nightDesc') : t('role.detective.desc')}
           value={config.roles.detective}
           onChange={(v) => set({ roles: { ...config.roles, detective: v } })}
         />

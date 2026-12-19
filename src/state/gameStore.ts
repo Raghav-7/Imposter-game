@@ -54,7 +54,7 @@ function persist(prev: GameState, next: GameState) {
 
 /** Side effects that must happen exactly once per transition. */
 function onTransition(prev: GameState, next: GameState) {
-  if (next.round && next.round !== prev.round && next.phase === 'WORD_GENERATED') {
+  if (next.round && next.round !== prev.round && next.phase === 'WORD_GENERATED' && next.config.mode !== 'nightfall') {
     rememberWord(next.round.setup.word.key);
   }
   if (next.phase === 'ROUND_RESULT' && prev.phase !== 'ROUND_RESULT') {
@@ -126,6 +126,10 @@ export function startNextRound(source: WordSource): StartResult {
 
 export function revealVotes() {
   dispatch({ type: 'REVEAL_VOTES', seed: randomSeed() });
+}
+
+export function startNight() {
+  dispatch({ type: 'START_NIGHT', seed: randomSeed() });
 }
 
 /** Leave the current game. The saved game is deleted with it. */

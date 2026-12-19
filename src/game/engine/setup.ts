@@ -36,24 +36,35 @@ export function createRoundSetup(
 
   const rng = createRng(seed);
   const mode = MODES[config.mode];
+  const nightfall = !!mode.hasNightPhase;
   const questions = mode.oddContent === 'question';
-  const pool = questions ? null : resolveCategoryPool(config.categoryId, source, config);
+  const pool = questions || nightfall ? null : resolveCategoryPool(config.categoryId, source, config);
   const altPossible = pool !== null && (pool.hasRelated || pool.words.length >= 2);
 
   const modifiers = mode.usesModifiers ? rollModifiers(rng, players.length, config, altPossible) : [];
 
-  const picked = questions
-    ? pickQuestion(rng, recentKeys)
-    : pickWord(config, source, rng, {
-        needsAltWord:
-          mode.oddContent === 'related' || mode.oddContent === 'otherTopic' || modifiers.includes('twoWords'),
-        altFrom: mode.oddContent === 'otherTopic' ? 'otherTopic' : 'related',
-        recentKeys,
-      });
-  if (!picked.ok) return { ok: false, errors: [picked.error] };
+  let pickedSecret = { key: 'nightfall', word: '', categoryId: 'nightfall', categoryName: '' };
+  let pickedAlt: string | null = null;
+  let pickedChoices: string[] = [];
+
+  if (!nightfall) {
+    const picked = questions
+      ? pickQuestion(rng, recentKeys)
+      : pickWord(config, source, rng, {
+          needsAltWord:
+            mode.oddContent === 'related' || mode.oddContent === 'otherTopic' || modifiers.includes('twoWords'),
+          altFrom: mode.oddContent === 'otherTopic' ? 'otherTopic' : 'related',
+          recentKeys,
+        });
+    if (!picked.ok) return { ok: false, errors: [picked.error] };
+    pickedSecret = picked.value.secret;
+    pickedAlt = picked.value.altWord;
+    pickedChoices = picked.value.guessChoices;
+  }
 
   const roles = assignRoles(rng, players, config, modifiers);
-  const intel = buildIntel(rng, roles);
+  // In Nightfall, Detective investigates each night instead of receiving passive start-of-round intel.
+  const intel = nightfall ? {} : buildIntel(rng, roles);
 
   const ids = players.map((p) => p.id);
   const direction: Direction = rng.int(2) === 0 ? 'clockwise' : 'anticlockwise';
@@ -64,14 +75,14 @@ export function createRoundSetup(
   return {
     ok: true,
     setup: {
-      word: picked.value.secret,
-      altWord: picked.value.altWord,
+      word: pickedSecret,
+      altWord: pickedAlt,
       roles,
       intel,
       modifiers,
       clueOrder,
       direction,
-      guessChoices: picked.value.guessChoices,
+      guessChoices: pickedChoices,
     },
   };
 }
@@ -142,10 +153,17 @@ export function assignRoles(
   };
 
   for (let i = 0; i < config.imposterCount; i++) take(mode.huntedRole);
+  if (mode.hasNightPhase) {
+    // Nightfall roster is strictly: civilian, imposter, healer, detective, jester.
+    if (config.roles.healer ?? true) take('healer');
+    if (config.roles.jester) take('jester');
+    if (config.roles.detective) take('detective');
+    while (cursor < order.length) take('civilian');
+    return roles;
+  }
   if (modifiers.includes('twoWords')) take('undercover');
   if (config.roles.jester) take('jester');
   if (config.roles.detective) take('detective');
-  if (modifiers.includes('secretAgent')) take('agent');
   while (cursor < order.length) take('civilian');
   return roles;
 }

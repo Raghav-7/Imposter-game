@@ -46,10 +46,11 @@ export function DiscussionPhase({ state, onPeek }: { state: GameState; onPeek?: 
 
   const hidden = huntedRemaining(round).length;
   const votes = eliminationsLeft(round);
-  const voting = state.config.voting;
+  const nightfall = state.config.mode === 'nightfall';
+  const voting = nightfall || state.config.voting;
   const { size, setSize, max } = useVoteSize(round);
   // With voting off there are no on-phone votes to count.
-  const showHunt = voting && round.eliminationsAllowed > 1;
+  const showHunt = !nightfall && voting && round.eliminationsAllowed > 1;
   const peekers = round.peeks.map((id) => state.players.find((p) => p.id === id)?.name).filter((n): n is string => !!n);
 
   return (
@@ -76,7 +77,7 @@ export function DiscussionPhase({ state, onPeek }: { state: GameState; onPeek?: 
             </AppText>
           </Card>
         ) : null}
-        {voting ? <VoteSizePicker size={size} max={max} onChange={setSize} /> : null}
+        {voting && !nightfall ? <VoteSizePicker size={size} max={max} onChange={setSize} /> : null}
         <View style={styles.timer}>
           {c.finished ? (
             <AppText variant="title" tone="warning" align="center" accessibilityLiveRegion="assertive">
@@ -147,7 +148,7 @@ export function DiscussionPhase({ state, onPeek }: { state: GameState; onPeek?: 
             />
           </>
         )}
-        {voting ? <OutLoudButton state={state} /> : null}
+        {voting && !nightfall ? <OutLoudButton state={state} /> : null}
         {onPeek ? (
           <Button
             label={state.config.mode === 'questions' ? t('peek.buttonQuestion') : t('peek.button')}

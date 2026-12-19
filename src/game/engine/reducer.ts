@@ -1,8 +1,10 @@
+import { MODES } from '../modes';
 import { isHunted } from '../roles';
 import { scoreRound } from '../scoring';
-import type { GameConfig, GameState, Phase, Player, PlayerId, RoundSetup, RoundState } from '../types';
+import type { GameConfig, GameState, NightAction, Phase, Player, PlayerId, RoundSetup, RoundState } from '../types';
 import { ABSTAIN, allVotesIn, castVote, resolveVote, startVoting } from '../voting';
 import { DEFAULT_GAME_CONFIG, keepsScore } from './config';
+import { allNightActionsIn, createNightState, resolveNight, submitNightAction } from './night';
 import { getNextStep, maxVoteOut } from './outcome';
 import type { Seed } from './rng';
 import { canTransition, safeRestorePhase } from './stateMachine';
@@ -26,6 +28,11 @@ export type GameAction =
   | { type: 'HIDE_SECRET' }
   | { type: 'SECRET_SEEN'; index: number }
   | { type: 'START_CLUES' }
+  | { type: 'START_NIGHT'; seed: Seed }
+  | { type: 'BEGIN_NIGHT_TURNS' }
+  | { type: 'SUBMIT_NIGHT_ACTION'; actorId: PlayerId; action: NightAction }
+  | { type: 'RESOLVE_NIGHT' }
+  | { type: 'ACK_NIGHT_REPORT' }
   | { type: 'REVEAL_ANSWER' }
   | { type: 'NEXT_CLUE'; index: number }
   | { type: 'ANOTHER_CLUE_ROUND' }
@@ -83,6 +90,7 @@ export function createRoundState(
   number: number,
   players: readonly Player[],
   setup: RoundSetup,
+  nightfall = false,
 ): RoundState {
   const hunted = players.filter((p) => isHunted(setup.roles[p.id] ?? 'civilian')).length;
   return {
@@ -95,7 +103,7 @@ export function createRoundState(
     clueRound: 1,
     alive: players.map((p) => p.id),
     eliminations: [],
-    eliminationsAllowed: hunted,
+    eliminationsAllowed: nightfall ? players.length : hunted,
     skippedVotes: 0,
     voting: null,
     lastVote: null,
@@ -103,11 +111,13 @@ export function createRoundState(
     pendingGuesser: null,
     result: null,
     peeks: [],
+    night: null,
   };
 }
 
-/** Full game talks on DISCUSSION, Words only on REVEAL_COMPLETE; voting starts from there. */
+/** Full game talks on DISCUSSION, Words only on REVEAL_COMPLETE; Nightfall always votes from DISCUSSION. */
 function readyToVote(state: GameState): boolean {
+  if (MODES[state.config.mode].hasNightPhase) return state.phase === 'DISCUSSION';
   return (
     state.config.voting &&
     ((state.phase === 'DISCUSSION' && state.config.playStyle === 'full') ||
@@ -124,15 +134,16 @@ function nextVoteNumber(round: RoundState): number {
   return round.eliminations.reduce((n, e) => Math.max(n, e.vote + 1), 0);
 }
 
-function setupMatchesPlayers(setup: RoundSetup, players: readonly Player[]): boolean {
+function setupMatchesPlayers(setup: RoundSetup, players: readonly Player[], config: GameConfig): boolean {
   const ids = players.map((p) => p.id);
   const roleIds = Object.keys(setup.roles);
+  const needsWord = MODES[config.mode].usesWords;
   return (
     roleIds.length === ids.length &&
     ids.every((id) => setup.roles[id] !== undefined) &&
     setup.clueOrder.length === ids.length &&
     ids.every((id) => setup.clueOrder.includes(id)) &&
-    setup.word.word.trim().length > 0
+    (!needsWord || setup.word.word.trim().length > 0)
   );
 }
 
@@ -149,15 +160,16 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     case 'START_GAME': {
       if (!['IDLE', 'PLAYER_SETUP', 'CONFIGURATION', 'GAME_COMPLETE'].includes(state.phase)) return state;
       if (validatePlayers(action.players).length > 0) return state;
-      if (!setupMatchesPlayers(action.setup, action.players)) return state;
+      if (!setupMatchesPlayers(action.setup, action.players, action.config)) return state;
       const players = action.players.map((p) => ({ id: p.id, name: cleanText(p.name) }));
       const scores: Record<PlayerId, number> = {};
       for (const p of players) scores[p.id] = 0;
+      const nightfall = !!MODES[action.config.mode].hasNightPhase;
       return go(state, 'WORD_GENERATED', {
         sessionId: action.sessionId,
         players,
         config: action.config,
-        round: createRoundState(action.roundId, 1, players, action.setup),
+        round: createRoundState(action.roundId, 1, players, action.setup, nightfall),
         scores,
         roundsPlayed: 0,
         history: [],
@@ -186,7 +198,47 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
     case 'START_CLUES':
       if (state.phase !== 'REVEAL_COMPLETE' || !round || state.config.playStyle !== 'full') return state;
+      if (MODES[state.config.mode].hasNightPhase) return state;
       return withRound(state, 'CLUE_PHASE', { clueIndex: 0, clueRound: 1 });
+
+    case 'START_NIGHT': {
+      if (!round || !MODES[state.config.mode].hasNightPhase) return state;
+      if (state.phase !== 'REVEAL_COMPLETE' && state.phase !== 'ELIMINATION' && state.phase !== 'VOTE_RESULT') {
+        return state;
+      }
+      if (state.phase !== 'REVEAL_COMPLETE' && getNextStep(state).kind !== 'continue') return state;
+      const nextCycle = (round.night?.cycle ?? 0) + 1;
+      return withRound(state, 'NIGHT_INTRO', {
+        night: createNightState(round.alive, nextCycle, action.seed, round.night),
+        lastVote: null,
+        voting: null,
+      });
+    }
+
+    case 'BEGIN_NIGHT_TURNS':
+      if (state.phase !== 'NIGHT_INTRO' || !round?.night) return state;
+      return go(state, 'NIGHT_TURN');
+
+    case 'SUBMIT_NIGHT_ACTION': {
+      if (state.phase !== 'NIGHT_TURN' || !round?.night) return state;
+      if (round.night.order[round.night.turnIndex] !== action.actorId) return state;
+      const nextRound = submitNightAction(round, state.config, action.actorId, action.action, true);
+      if (nextRound === round) return state;
+      return go(state, 'NIGHT_TURN', { round: nextRound });
+    }
+
+    case 'RESOLVE_NIGHT': {
+      if (state.phase !== 'NIGHT_TURN' || !round?.night) return state;
+      if (!allNightActionsIn(round.night, round.alive)) return state;
+      const resolved = resolveNight(round, state.config);
+      return go(state, 'NIGHT_REPORT', { round: resolved });
+    }
+
+    case 'ACK_NIGHT_REPORT': {
+      if (state.phase !== 'NIGHT_REPORT' || !round) return state;
+      if (getNextStep(state).kind !== 'continue') return state;
+      return go(state, 'DISCUSSION');
+    }
 
     case 'REVEAL_ANSWER': {
       // Voting off: the group has talked and voted out loud; show who was who. Words only answers
@@ -213,8 +265,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
     case 'START_VOTING': {
       // Full game votes after the discussion; Words only after talking with the phone down.
-      const picks = action.picks ?? 1;
-      if (!round || !readyToVote(state) || !validVoteSize(round, picks)) return state;
+      // Nightfall always votes 1 player out per day vote.
+      const nightfall = !!MODES[state.config.mode].hasNightPhase;
+      const picks = nightfall ? 1 : (action.picks ?? 1);
+      if (!round || !readyToVote(state) || (!nightfall && !validVoteSize(round, picks))) return state;
       return withRound(state, 'VOTING', {
         voting: startVoting(round.alive, undefined, state.config.allowAbstain, picks),
         lastVote: null,
@@ -222,7 +276,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     }
 
     case 'VOTE_OUT_LOUD': {
-      if (!round || !readyToVote(state)) return state;
+      if (!round || !readyToVote(state) || MODES[state.config.mode].hasNightPhase) return state;
       const ids = action.playerIds;
       const valid =
         validVoteSize(round, ids.length) &&
@@ -334,7 +388,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const clueOrder = round.clueOrder.filter((id) => round.alive.includes(id));
       const patch: Partial<RoundState> = { pendingGuesser: null, lastVote: null, voting: null, clueOrder };
       // Words only has no clue or discussion screens: back to talking out loud.
-      if (state.config.playStyle === 'simple') return withRound(state, 'REVEAL_COMPLETE', patch);
+      if (MODES[state.config.mode].hasNightPhase) return state; // Nightfall uses START_NIGHT with a seed.
+      if (state.config.playStyle === 'simple') {
+        return withRound(state, 'REVEAL_COMPLETE', patch);
+      }
       if (action.to === 'clues') {
         return withRound(state, 'CLUE_PHASE', { ...patch, clueIndex: 0, clueRound: round.clueRound + 1 });
       }
@@ -344,7 +401,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     case 'FINISH_ROUND': {
       const step = getNextStep(state);
       if (!round || step.kind !== 'result') return state;
-      const scoring = keepsScore(state.config) ? state.config.scoring : { ...state.config.scoring, enabled: false };
+      const scoring =
+        keepsScore(state.config) || MODES[state.config.mode].hasNightPhase
+          ? state.config.scoring
+          : { ...state.config.scoring, enabled: false };
       const { deltas, breakdown } = scoreRound(round, scoring, step.winners, step.reason);
       const scores = { ...state.scores };
       for (const [id, pts] of Object.entries(deltas)) scores[id] = (scores[id] ?? 0) + pts;
@@ -376,11 +436,14 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const finished =
         state.phase === 'SCOREBOARD' ||
         state.phase === 'ANSWER' ||
-        (state.phase === 'ROUND_RESULT' && state.config.playStyle === 'simple');
+        (state.phase === 'ROUND_RESULT' &&
+          state.config.playStyle === 'simple' &&
+          !MODES[state.config.mode].hasNightPhase);
       if (!finished || !round) return state;
-      if (!setupMatchesPlayers(action.setup, state.players)) return state;
+      if (!setupMatchesPlayers(action.setup, state.players, state.config)) return state;
+      const nightfall = !!MODES[state.config.mode].hasNightPhase;
       return go(state, 'WORD_GENERATED', {
-        round: createRoundState(action.roundId, round.number + 1, state.players, action.setup),
+        round: createRoundState(action.roundId, round.number + 1, state.players, action.setup, nightfall),
       });
     }
 

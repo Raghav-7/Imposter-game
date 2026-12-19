@@ -16,13 +16,22 @@ export function getSecretView(state: GameState, playerId: PlayerId): SecretView 
 
   const view: SecretView = {
     playerId,
-    contentKind: mode.oddContent === 'question' ? 'question' : 'word',
+    contentKind: mode.hasNightPhase ? 'nightfall' : mode.oddContent === 'question' ? 'question' : 'word',
     shownRole: role,
     word: null,
     categoryHint: null,
     teammateNames: [],
     intel: null,
   };
+
+  if (mode.hasNightPhase) {
+    if (role === 'imposter' && state.config.impostersSeeTeammates) {
+      view.teammateNames = Object.keys(setup.roles)
+        .filter((id) => id !== playerId && setup.roles[id] === 'imposter')
+        .map(nameOf);
+    }
+    return view;
+  }
 
   switch (role) {
     case 'imposter': {

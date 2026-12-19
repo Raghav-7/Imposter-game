@@ -33,7 +33,7 @@ const categoryOfWord = (word: string) =>
 
 describe('mode list', () => {
   it('Blind is gone; Lost and Questions are in', () => {
-    expect(MODE_ORDER).toEqual(['classic', 'undercover', 'lost', 'questions', 'chaos']);
+    expect(MODE_ORDER).toEqual(['classic', 'undercover', 'lost', 'questions', 'chaos', 'nightfall']);
   });
 });
 
@@ -160,11 +160,16 @@ describe('Questions', () => {
 
 describe('Detective and Jester work in every mode', () => {
   for (const mode of MODE_ORDER) {
-    it(`${mode}: the Detective gets the group's word and real intel; voting out the Jester ends the round`, () => {
-      const cfg = config({ mode, roles: { detective: true, jester: true }, chaosModifierCount: 1 });
+    it(`${mode}: the Detective and Jester work cleanly`, () => {
+      const cfg = config({ mode, roles: { detective: true, jester: true, healer: true }, chaosModifierCount: 1 });
       const s = startGame(makePlayers(7), cfg, 4);
       const det = idsWithRole(s, 'detective')[0]!;
       const jester = idsWithRole(s, 'jester')[0]!;
+      if (mode === 'nightfall') {
+        expect(getSecretView(s, det)!.contentKind).toBe('nightfall');
+        expect(getSecretView(s, jester)!.contentKind).toBe('nightfall');
+        return;
+      }
       const view = getSecretView(s, det)!;
       expect(view.word).toBe(s.round!.setup.word.word);
       const innocent = s.round!.setup.intel[det];

@@ -1,5 +1,7 @@
+import { MODES } from '../modes';
 import { isHunted } from '../roles';
 import type { Elimination, GameState, PlayerId, ResultReason, RoundState, Team } from '../types';
+import { evaluateNightfallWin } from './night';
 
 export type NextStep =
   | { kind: 'guess'; playerId: PlayerId }
@@ -25,6 +27,16 @@ export type NextStep =
 export function getNextStep(state: GameState): NextStep {
   const round = state.round;
   if (!round) return { kind: 'wait' };
+
+  if (MODES[state.config.mode].hasNightPhase) {
+    if (state.phase === 'NIGHT_REPORT' || state.phase === 'ELIMINATION') {
+      return evaluateNightfallWin(round);
+    }
+    if (state.phase === 'VOTE_RESULT') {
+      return round.lastVote?.nobodyOut ? evaluateNightfallWin(round) : { kind: 'wait' };
+    }
+    return { kind: 'wait' };
+  }
 
   if (state.phase === 'VOTE_RESULT') {
     return round.lastVote?.nobodyOut ? evaluateHunt(round) : { kind: 'wait' };
@@ -58,6 +70,7 @@ export function lastBatch(round: RoundState): Elimination[] {
 
 /** How many players the next vote may put out: one place per hidden player still at large. */
 export function maxVoteOut(round: RoundState): number {
+  if (round.setup.word.categoryId === 'nightfall') return 1;
   return Math.max(1, Math.min(huntedRemaining(round).length, eliminationsLeft(round), round.alive.length - 1));
 }
 

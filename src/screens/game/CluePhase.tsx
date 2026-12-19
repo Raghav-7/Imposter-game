@@ -11,7 +11,7 @@ import type { GameState } from '../../game/types';
 import { haptic } from '../../haptics';
 import { useCountdown } from '../../hooks/useCountdown';
 import { useT } from '../../localization';
-import { dispatch } from '../../state/gameStore';
+import { dispatch, startNight } from '../../state/gameStore';
 import { RADIUS, SPACE, usePalette } from '../../theme';
 import { TimerDisplay } from './TimerDisplay';
 import { clueSeconds, twistText } from './twists';
@@ -37,26 +37,27 @@ export function TwistBanner({ state }: { state: GameState }) {
 /** REVEAL_COMPLETE */
 export function RevealCompletePhase({ state }: { state: GameState }) {
   const t = useT();
+  const nightfall = state.config.mode === 'nightfall';
   return (
     <View style={styles.root}>
       <View style={styles.center}>
         <PopIn>
-          <AppText style={styles.bigEmoji}>🤫</AppText>
+          <AppText style={styles.bigEmoji}>{nightfall ? '🌙' : '🤫'}</AppText>
         </PopIn>
         <AppText variant="display" align="center" accessibilityRole="header">
           {t('complete.title')}
         </AppText>
         <AppText variant="body" tone="muted" align="center">
-          {t('complete.body')}
+          {nightfall ? t('night.readyBody') : t('complete.body')}
         </AppText>
         <TwistBanner state={state} />
       </View>
       <Button
-        label={t('complete.start')}
-        icon="chatbubbles"
+        label={nightfall ? t('night.startFirstNight') : t('complete.start')}
+        icon={nightfall ? 'moon' : 'chatbubbles'}
         size="lg"
-        onPress={() => dispatch({ type: 'START_CLUES' })}
-        testID="clues-start"
+        onPress={() => (nightfall ? startNight() : dispatch({ type: 'START_CLUES' }))}
+        testID={nightfall ? 'night-start' : 'clues-start'}
       />
     </View>
   );

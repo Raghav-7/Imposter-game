@@ -42,6 +42,10 @@ export function RoleCard({ view }: { view: SecretView }) {
       title = t('role.agent.card');
       tip = t('role.agent.tip');
       break;
+    case 'healer':
+      title = t('role.healer.card');
+      tip = t('role.healer.tip');
+      break;
     case 'jester':
       title = t('role.jester.card');
       tip = t('role.jester.tip');
@@ -73,7 +77,18 @@ export function RoleCard({ view }: { view: SecretView }) {
 
       {/* Section 2: Secret information */}
       <View style={styles.sectionSecret}>
-        {view.word !== null && view.contentKind === 'question' ? (
+        {view.contentKind === 'nightfall' ? (
+          <>
+            <AppText variant="label" tone="muted" align="center" style={styles.sectionLabel}>
+              {t('night.objectiveLabel')}
+            </AppText>
+            <AppText variant="bodyStrong" align="center" style={styles.imposterExplain} testID="role-nightfall-goal">
+              {t(
+                `night.goal.${view.shownRole === 'undercover' || view.shownRole === 'agent' ? 'civilian' : view.shownRole}`,
+              )}
+            </AppText>
+          </>
+        ) : view.word !== null && view.contentKind === 'question' ? (
           <>
             <AppText variant="label" tone="muted" align="center" style={styles.sectionLabel}>
               {t('reveal.yourQuestion')}

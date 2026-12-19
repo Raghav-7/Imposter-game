@@ -1,4 +1,4 @@
-import { MAX_IMPOSTERS, MAX_PLAYERS, MIN_PLAYERS, MODES } from '../modes';
+import { MAX_IMPOSTERS, MAX_PLAYERS, MIN_PLAYERS, MODES, NIGHTFALL_MAX_PLAYERS, NIGHTFALL_MIN_PLAYERS } from '../modes';
 import type { GameConfig, Player, WordSource } from '../types';
 import { charLength, cleanText, MAX_NAME_LENGTH, normalizeKey } from './text';
 import { resolveCategoryPool } from './words';
@@ -22,7 +22,10 @@ export type SetupIssue =
  * (excluding a Jester) must strictly outnumber the imposters, capped at 3.
  *   3 → 1, 4 → 1, 5 → 2, 6 → 2, 7+ → 3   (one less slot if Jester is on)
  */
-export function maxImposters(playerCount: number, config: Pick<GameConfig, 'roles'>): number {
+export function maxImposters(
+  playerCount: number,
+  config: { roles: { jester: boolean; detective?: boolean; healer?: boolean } },
+): number {
   const jester = config.roles.jester ? 1 : 0;
   const byRatio = Math.floor((playerCount - jester - 1) / 2);
   return Math.max(0, Math.min(MAX_IMPOSTERS, byRatio));
@@ -54,12 +57,17 @@ export function validatePlayers(players: readonly Player[]): SetupIssue[] {
 
 export function validateSetup(players: readonly Player[], config: GameConfig, source: WordSource): SetupIssue[] {
   const issues = validatePlayers(players);
+  const mode = MODES[config.mode];
+  if (mode.hasNightPhase) {
+    if (players.length < NIGHTFALL_MIN_PLAYERS && !issues.includes('tooFewPlayers')) issues.push('tooFewPlayers');
+    if (players.length > NIGHTFALL_MAX_PLAYERS && !issues.includes('tooManyPlayers')) issues.push('tooManyPlayers');
+  }
   if (config.imposterCount < 1) issues.push('tooFewImposters');
   if (players.length >= MIN_PLAYERS && config.imposterCount > maxImposters(players.length, config)) {
     issues.push('tooManyImposters');
   }
-  // Questions mode uses its own question list, so topics don't matter.
-  if (MODES[config.mode].oddContent === 'question') return issues;
+  // Nightfall has no words; Questions uses its own question list.
+  if (!mode.usesWords || mode.oddContent === 'question') return issues;
   const pool = resolveCategoryPool(config.categoryId, source, config);
   if (pool === null) issues.push('categoryMissing');
   else if (pool.words.length === 0) issues.push(pool.kind === 'single' ? 'categoryEmpty' : 'noCategoriesEnabled');

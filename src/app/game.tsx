@@ -20,6 +20,7 @@ import { DealPhase } from '../screens/game/DealPhase';
 import { DiscussionPhase } from '../screens/game/DiscussionPhase';
 import { EliminationPhase } from '../screens/game/EliminationPhase';
 import { GuessPhase } from '../screens/game/GuessPhase';
+import { NightIntroPhase, NightReportPhase, NightTurnPhase } from '../screens/game/NightPhase';
 import { PeekOverlay } from '../screens/game/PeekOverlay';
 import { closePrivateScreen } from '../screens/game/privateScreen';
 import { GameCompletePhase, goHome, RoundResultPhase, ScoreboardPhase } from '../screens/game/ResultPhases';
@@ -46,7 +47,7 @@ export default function GameRoute() {
   const active = isInGame(phase);
   // The peek overlay only exists during clues/discussion; leaving those phases closes it.
   const peekContext = `${state.round?.id}:${phase}:${state.round?.eliminations.length}:${state.round?.clueRound}`;
-  const simple = state.config.playStyle === 'simple';
+  const simple = state.config.playStyle === 'simple' && state.config.mode !== 'nightfall';
   // In words-only style the phone sits face down here while everyone talks.
   const talkingOutLoud = simple && phase === 'REVEAL_COMPLETE';
   const peekPhase = phase === 'CLUE_PHASE' || phase === 'DISCUSSION' || talkingOutLoud;
@@ -156,6 +157,15 @@ export default function GameRoute() {
     case 'CLUE_PHASE':
       body = <CluePhase state={state} onPeek={openPeek} />;
       break;
+    case 'NIGHT_INTRO':
+      body = <NightIntroPhase state={state} />;
+      break;
+    case 'NIGHT_TURN':
+      body = <NightTurnPhase state={state} />;
+      break;
+    case 'NIGHT_REPORT':
+      body = <NightReportPhase state={state} />;
+      break;
     case 'DISCUSSION':
       body = <DiscussionPhase key={`${round?.id}:${round?.eliminations.length}`} state={state} onPeek={openPeek} />;
       break;
@@ -206,7 +216,11 @@ export default function GameRoute() {
       testID={`phase-${phase}`}
       // These phases scroll their own content so the main buttons stay pinned on small screens.
       scroll={
-        phase !== 'VOTING' && phase !== 'VOTE_RESULT' && phase !== 'ANSWER' && !(simple && phase === 'REVEAL_COMPLETE')
+        phase !== 'VOTING' &&
+        phase !== 'VOTE_RESULT' &&
+        phase !== 'NIGHT_TURN' &&
+        phase !== 'ANSWER' &&
+        !(simple && phase === 'REVEAL_COMPLETE')
       }
     >
       {body}

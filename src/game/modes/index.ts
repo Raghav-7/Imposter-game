@@ -22,6 +22,10 @@ export interface ModeDefinition {
   oddContent: 'none' | 'related' | 'otherTopic' | 'question';
   /** Rolls random chaos modifiers each round. */
   usesModifiers: boolean;
+  /** Uses secret words or questions (false for Nightfall). */
+  usesWords: boolean;
+  /** Runs the Night / Morning report cycle (Nightfall only). */
+  hasNightPhase?: boolean;
 }
 
 export const MODES: Readonly<Record<GameModeId, ModeDefinition>> = {
@@ -32,6 +36,7 @@ export const MODES: Readonly<Record<GameModeId, ModeDefinition>> = {
     imposterSeesCategory: true,
     oddContent: 'none',
     usesModifiers: false,
+    usesWords: true,
   },
   undercover: {
     id: 'undercover',
@@ -40,6 +45,7 @@ export const MODES: Readonly<Record<GameModeId, ModeDefinition>> = {
     imposterSeesCategory: false,
     oddContent: 'related',
     usesModifiers: false,
+    usesWords: true,
   },
   lost: {
     id: 'lost',
@@ -48,6 +54,7 @@ export const MODES: Readonly<Record<GameModeId, ModeDefinition>> = {
     imposterSeesCategory: false,
     oddContent: 'otherTopic',
     usesModifiers: false,
+    usesWords: true,
   },
   questions: {
     id: 'questions',
@@ -56,6 +63,7 @@ export const MODES: Readonly<Record<GameModeId, ModeDefinition>> = {
     imposterSeesCategory: false,
     oddContent: 'question',
     usesModifiers: false,
+    usesWords: true,
   },
   chaos: {
     id: 'chaos',
@@ -64,10 +72,24 @@ export const MODES: Readonly<Record<GameModeId, ModeDefinition>> = {
     imposterSeesCategory: false,
     oddContent: 'none',
     usesModifiers: true,
+    usesWords: true,
+  },
+  nightfall: {
+    id: 'nightfall',
+    emoji: '🌙',
+    huntedRole: 'imposter',
+    imposterSeesCategory: false,
+    oddContent: 'none',
+    usesModifiers: false,
+    usesWords: false,
+    hasNightPhase: true,
   },
 };
 
-export const MODE_ORDER: readonly GameModeId[] = ['classic', 'undercover', 'lost', 'questions', 'chaos'];
+export const MODE_ORDER: readonly GameModeId[] = ['classic', 'undercover', 'lost', 'questions', 'chaos', 'nightfall'];
+
+export const NIGHTFALL_MIN_PLAYERS = 5;
+export const NIGHTFALL_MAX_PLAYERS = 15;
 
 /** The Imposter gets a word or question of their own and a card identical to everyone else's. */
 export function imposterIsUnaware(mode: GameModeId): boolean {

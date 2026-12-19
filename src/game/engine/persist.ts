@@ -189,6 +189,18 @@ export function validateGameState(raw: unknown): GameState | null {
       if (typeof e.outLoud !== 'boolean') e.outLoud = false;
     });
     if ((phase === 'ROUND_RESULT' || phase === 'SCOREBOARD') && !isRecord(round.result)) return null;
+    if (round.night !== undefined && round.night !== null) {
+      const n = round.night;
+      if (!isRecord(n) || typeof n.cycle !== 'number' || !isStringArray(n.order) || typeof n.turnIndex !== 'number') {
+        return null;
+      }
+      if (!isRecord(n.actions) || !isRecord(n.detectiveResults)) return null;
+    } else {
+      round.night = null;
+    }
+    if ((phase === 'NIGHT_INTRO' || phase === 'NIGHT_TURN' || phase === 'NIGHT_REPORT') && !isRecord(round.night)) {
+      return null;
+    }
   } else if (phase !== 'IDLE' && phase !== 'GAME_COMPLETE') {
     return null;
   }
