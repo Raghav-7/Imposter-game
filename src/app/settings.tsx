@@ -46,7 +46,7 @@ export default function SettingsScreen() {
     }
   };
 
-  const version = Constants.expoConfig?.version ?? '1.0.0';
+  const version = Constants.expoConfig?.version ?? '1.4.0';
 
   return (
     <Screen title={t('settings.title')} onBack={() => safeBack()}>

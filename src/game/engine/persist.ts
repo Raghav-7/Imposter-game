@@ -138,7 +138,7 @@ export function validateGameState(raw: unknown): GameState | null {
       return null;
     }
     if (!isStringArray(round.alive) || !isStringArray(round.clueOrder) || !isStringArray(setup.clueOrder)) return null;
-    if (!round.alive.every((id) => ids.includes(id))) return null;
+    if (!round.alive.every((id) => ids.includes(id)) || new Set(round.alive).size !== round.alive.length) return null;
     if (typeof round.revealIndex !== 'number' || round.revealIndex < 0 || round.revealIndex > ids.length) return null;
     if (typeof round.clueIndex !== 'number' || round.clueIndex < 0 || round.clueIndex > round.clueOrder.length)
       return null;
@@ -168,10 +168,19 @@ export function validateGameState(raw: unknown): GameState | null {
       if (isRecord(o.tally) && typeof o.tally.abstained !== 'number') o.tally.abstained = 0;
       if (!Array.isArray(o.eliminated)) o.eliminated = typeof o.eliminated === 'string' ? [o.eliminated] : [];
       if (!isStringArray(o.alreadyOut)) o.alreadyOut = [];
-      if (!isStringArray(o.tied)) o.tied = o.needsRevote && isRecord(o.tally) ? (o.tally.leaders as unknown) : [];
+      if (!isStringArray(o.tied)) {
+        o.tied = o.needsRevote && isRecord(o.tally) && isStringArray(o.tally.leaders) ? o.tally.leaders : [];
+      }
       if (typeof o.revotePicks !== 'number') o.revotePicks = o.needsRevote ? 1 : 0;
       if (typeof o.unfilled !== 'number') o.unfilled = 0;
       o.votes = ballots(o.votes);
+    }
+    if (
+      !round.eliminations.every(
+        (e) => isRecord(e) && typeof e.playerId === 'string' && typeof e.role === 'string' && e.role in ROLES,
+      )
+    ) {
+      return null;
     }
     round.eliminations.forEach((e, i) => {
       if (!isRecord(e)) return;
@@ -184,14 +193,31 @@ export function validateGameState(raw: unknown): GameState | null {
     return null;
   }
 
+  const scores: Record<string, number> = {};
+  if (isRecord(raw.scores)) {
+    for (const [id, val] of Object.entries(raw.scores)) {
+      if (typeof val === 'number' && Number.isFinite(val)) scores[id] = val;
+    }
+  }
+  const history = Array.isArray(raw.history)
+    ? raw.history.filter(
+        (h): h is GameState['history'][number] =>
+          isRecord(h) &&
+          typeof h.number === 'number' &&
+          typeof h.word === 'string' &&
+          Array.isArray(h.winners) &&
+          typeof h.reason === 'string',
+      )
+    : [];
+
   return {
     phase,
     sessionId: typeof raw.sessionId === 'string' ? raw.sessionId : '',
     players,
     config: sanitizeConfig(raw.config),
     round: round as GameState['round'],
-    scores: isRecord(raw.scores) ? (raw.scores as Record<string, number>) : {},
-    roundsPlayed: typeof raw.roundsPlayed === 'number' ? raw.roundsPlayed : 0,
-    history: Array.isArray(raw.history) ? (raw.history as GameState['history']) : [],
+    scores,
+    roundsPlayed: typeof raw.roundsPlayed === 'number' && Number.isFinite(raw.roundsPlayed) ? raw.roundsPlayed : 0,
+    history,
   };
 }

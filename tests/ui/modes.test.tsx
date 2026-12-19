@@ -59,7 +59,7 @@ describe('rounds', () => {
     const seen = await revealAndRead();
     const { word, altWord, roles } = getGameState().round!.setup;
     for (const [id, card] of Object.entries(seen)) {
-      expect(card.title).toBe('CIVILIAN'); // the Imposter's card looks the same
+      expect(card.title).toBe('YOU ARE A CIVILIAN'); // the Imposter's card looks the same
       expect(card.word).toBe(roles[id] === 'imposter' ? altWord : word.word);
     }
     expect(screen.getByText(/Everyone answers their question out loud/)).toBeTruthy();
@@ -79,7 +79,7 @@ describe('rounds', () => {
     const seen = await revealAndRead();
     const { word, altWord, roles } = getGameState().round!.setup;
     const imp = Object.keys(roles).find((id) => roles[id] === 'imposter')!;
-    expect(seen[imp]).toEqual({ title: 'CIVILIAN', word: expect.any(String) });
+    expect(seen[imp]).toEqual({ title: 'YOU ARE A CIVILIAN', word: expect.any(String) });
     expect(seen[imp]!.word?.toLowerCase()).toBe(altWord!.toLowerCase());
     expect(seen[imp]!.word?.toLowerCase()).not.toBe(word.word.toLowerCase());
     await fireEvent(screen.getByTestId('answer-hold'), 'pressIn');

@@ -268,8 +268,8 @@ function VoterTurn({
                 setPicked([]);
                 setAbstaining(true);
               }}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: abstaining }}
+              accessibilityRole={picks === 1 ? 'radio' : 'checkbox'}
+              accessibilityState={picks === 1 ? { selected: abstaining } : { checked: abstaining }}
               accessibilityLabel={`${t('vote.abstain')}. ${t('vote.abstainHint')}`}
               testID="vote-abstain"
               style={[

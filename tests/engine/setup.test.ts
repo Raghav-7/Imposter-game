@@ -291,7 +291,7 @@ describe('modes', () => {
     expect(getSecretView(hidden, idsWithRole(hidden, 'imposter')[0]!)!.teammateNames).toEqual([]);
   });
 
-  it('detective intel names a non-imposter; secret agent intel contains exactly one hidden player', () => {
+  it('detective intel names a non-imposter; secret agent is retired from new Chaos games', () => {
     for (let seed = 1; seed < 60; seed++) {
       const s = startGame(
         makePlayers(9),
@@ -303,16 +303,8 @@ describe('modes', () => {
       const intel = s.round!.setup.intel[det];
       expect(intel?.kind).toBe('innocent');
       if (intel?.kind === 'innocent') expect(['imposter', 'undercover']).not.toContain(roles[intel.playerId]);
-      const agent = idsWithRole(s, 'agent')[0];
-      if (agent) {
-        const a = s.round!.setup.intel[agent];
-        expect(a?.kind).toBe('suspects');
-        if (a?.kind === 'suspects') {
-          const hidden = a.playerIds.filter((id) => ['imposter', 'undercover'].includes(roles[id]!));
-          expect(hidden).toHaveLength(1);
-          expect(a.playerIds).not.toContain(agent);
-        }
-      }
+      expect(idsWithRole(s, 'agent')).toEqual([]);
+      expect(s.round!.setup.modifiers).not.toContain('secretAgent');
     }
   });
 

@@ -38,8 +38,28 @@ describe('save / load of an active game', () => {
     expect(validateGameState({ ...s, players: s.players.slice(0, 2) })).toBeNull();
     expect(validateGameState({ ...s, round: { ...s.round!, revealIndex: 99 } })).toBeNull();
     expect(validateGameState({ ...s, phase: 'VOTING' })).toBeNull(); // VOTING without voting state
+    expect(validateGameState({ ...s, round: { ...s.round!, alive: [s.players[0]!.id, s.players[0]!.id] } })).toBeNull();
+    expect(validateGameState({ ...s, round: { ...s.round!, eliminations: [{ bad: true }] } })).toBeNull();
     expect(validateGameState(null)).toBeNull();
     expect(validateGameState(42)).toBeNull();
+  });
+
+  it('safely loads legacy saves containing retired agent role and repairs invalid tied leaders', () => {
+    const s = startGame(makePlayers(4), config());
+    const legacy = JSON.parse(JSON.stringify(s));
+    legacy.round.setup.roles[s.players[0]!.id] = 'agent';
+    legacy.round.lastVote = {
+      tally: { counts: {}, leaders: 'not-an-array', maxVotes: 1, isTie: true, abstained: 0 },
+      votes: {},
+      isRevote: false,
+      eliminated: [],
+      needsRevote: true,
+      tieBrokenRandomly: false,
+    };
+    const loaded = validateGameState(legacy)!;
+    expect(loaded).not.toBeNull();
+    expect(loaded.round!.setup.roles[s.players[0]!.id]).toBe('agent');
+    expect(loaded.round!.lastVote!.tied).toEqual([]);
   });
 
   it('restoring a visible secret lands on the pass-the-phone gate', () => {

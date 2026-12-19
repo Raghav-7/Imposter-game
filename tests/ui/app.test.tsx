@@ -49,12 +49,15 @@ describe('app UI', () => {
       await press('reveal-gate-ready', 100);
       expect(getGameState().phase).toBe('ROLE_REVEAL');
       const title = screen.getByTestId('role-title').props.children;
-      expect(title).toBe(roles[players[i]!.id] === 'imposter' ? "YOU'RE THE IMPOSTER" : 'CIVILIAN');
-      if (roles[players[i]!.id] === 'imposter') expect(screen.queryByTestId('role-word')).toBeNull();
-      else
+      expect(title).toBe(roles[players[i]!.id] === 'imposter' ? 'YOU ARE THE IMPOSTER' : 'YOU ARE A CIVILIAN');
+      if (roles[players[i]!.id] === 'imposter') {
+        expect(screen.queryByTestId('role-word')).toBeNull();
+        expect(screen.getByTestId('role-imposter-explain')).toBeTruthy();
+      } else {
         expect(screen.getByTestId('role-word').props.accessibilityLabel).toBe(
           formatDisplayWord(getGameState().round!.setup.word.word),
         );
+      }
       await tick(800);
       await press('reveal-hide', 300);
       // The previous card is gone from the tree.

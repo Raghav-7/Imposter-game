@@ -9,15 +9,19 @@ import { RADIUS, SPACE, usePalette } from '../../theme';
 import { SecretWord } from './SecretWord';
 
 /**
- * The private role card. Rendered ONLY while the owner is looking; the parent
- * unmounts it to hide, so no secret stays in the view tree.
- * An unaware undercover gets a card identical to a civilian's.
+ * Simple, unambiguous two-section private role card.
+ *
+ * Section 1: Role identity (derived strictly from `view.shownRole`, never the raw role,
+ *   so unaware Lost/Questions imposters and unaware Undercover players see a Civilian card).
+ * Section 2: Secret information — either `SECRET WORD` + word, `YOUR QUESTION` + question,
+ *   or a clear explanation for wordless Imposters (no "???", dashes, or empty labels).
+ *
+ * Rendered ONLY while the owner is looking; the parent unmounts it to hide.
+ * All roles share identical colors, border, minimum height, sound, and haptic.
  */
 export function RoleCard({ view }: { view: SecretView }) {
   const t = useT();
   const p = usePalette();
-  // Every card uses identical colours, layout height and sound — someone glancing
-  // across the room must not be able to tell an imposter card from a civilian one.
   const colors = p.secretBg;
   const accent = p.scheme === 'dark' ? '#B9A6FF' : p.primary;
 
@@ -54,92 +58,97 @@ export function RoleCard({ view }: { view: SecretView }) {
       testID="role-card"
     >
       <LinearGradient colors={colors} style={StyleSheet.absoluteFill} />
-      <AppText style={styles.emoji} accessibilityElementsHidden importantForAccessibility="no">
-        🤫
-      </AppText>
-      <AppText variant="title" align="center" style={{ color: accent }} testID="role-title">
-        {title}
-      </AppText>
 
-      {view.word !== null && view.contentKind === 'question' ? (
-        <View style={styles.wordBlock}>
-          <AppText variant="label" tone="muted" align="center">
-            {t('reveal.yourQuestion')}
-          </AppText>
-          <AppText
-            variant="title"
-            align="center"
-            style={styles.question}
-            testID="role-word"
-            accessibilityLabel={view.word}
-          >
-            {view.word}
-          </AppText>
-          <AppText variant="caption" tone="muted" align="center">
-            {t('reveal.answerIt')}
-          </AppText>
-        </View>
-      ) : view.word !== null ? (
-        <View style={styles.wordBlock}>
-          <AppText variant="label" tone="muted" align="center">
-            {t('reveal.yourWord')}
-          </AppText>
-          <View style={styles.word}>
-            <SecretWord word={view.word} testID="role-word" />
-          </View>
-          <AppText variant="caption" tone="muted" align="center">
-            {t('reveal.remember')}
-          </AppText>
-        </View>
-      ) : (
-        <View style={styles.wordBlock}>
-          <AppText variant="label" tone="muted" align="center">
-            {t('reveal.imposterBody')}
-          </AppText>
-          {/* Same big-text slot as a real word, so the layout looks identical from afar. */}
-          <AppText variant="hero" align="center" style={styles.word} accessibilityLabel={t('reveal.imposterBody')}>
-            ? ? ?
-          </AppText>
-          {view.categoryHint ? (
-            <View style={[styles.hint, { backgroundColor: '#00000033' }]}>
-              <AppText variant="bodyStrong" align="center" testID="role-category">
-                {t('reveal.categoryHint', { category: view.categoryHint })}
-              </AppText>
+      {/* Section 1: Role identity */}
+      <View style={styles.sectionRole}>
+        <AppText style={styles.emoji} accessibilityElementsHidden importantForAccessibility="no">
+          🤫
+        </AppText>
+        <AppText variant="display" align="center" style={[styles.roleTitle, { color: accent }]} testID="role-title">
+          {title}
+        </AppText>
+      </View>
+
+      <View style={[styles.divider, { backgroundColor: accent + '33' }]} />
+
+      {/* Section 2: Secret information */}
+      <View style={styles.sectionSecret}>
+        {view.word !== null && view.contentKind === 'question' ? (
+          <>
+            <AppText variant="label" tone="muted" align="center" style={styles.sectionLabel}>
+              {t('reveal.yourQuestion')}
+            </AppText>
+            <AppText
+              variant="title"
+              align="center"
+              style={styles.question}
+              testID="role-word"
+              accessibilityLabel={view.word}
+            >
+              {view.word}
+            </AppText>
+            <AppText variant="caption" tone="muted" align="center">
+              {t('reveal.answerIt')}
+            </AppText>
+          </>
+        ) : view.word !== null ? (
+          <>
+            <AppText variant="label" tone="muted" align="center" style={styles.sectionLabel}>
+              {t('reveal.yourWord')}
+            </AppText>
+            <View style={styles.word}>
+              <SecretWord word={view.word} testID="role-word" />
             </View>
-          ) : null}
+            <AppText variant="caption" tone="muted" align="center">
+              {t('reveal.remember')}
+            </AppText>
+          </>
+        ) : (
+          <>
+            <AppText variant="bodyStrong" align="center" style={styles.imposterExplain} testID="role-imposter-explain">
+              {t('reveal.imposterBody')}
+            </AppText>
+            <AppText variant="body" tone="muted" align="center" style={styles.imposterTip}>
+              {t('reveal.imposterTip')}
+            </AppText>
+            {view.categoryHint ? (
+              <View style={[styles.hint, { backgroundColor: '#00000033' }]}>
+                <AppText variant="label" align="center" testID="role-category">
+                  {t('reveal.categoryHint', { category: view.categoryHint.toUpperCase() })}
+                </AppText>
+              </View>
+            ) : null}
+          </>
+        )}
+
+        {view.shownRole === 'undercover' ? (
           <AppText variant="body" tone="muted" align="center">
-            {t('reveal.imposterTip')}
+            {t('reveal.undercoverBody')}
           </AppText>
-        </View>
-      )}
+        ) : null}
 
-      {view.shownRole === 'undercover' ? (
-        <AppText variant="body" tone="muted" align="center">
-          {t('reveal.undercoverBody')}
-        </AppText>
-      ) : null}
+        {view.teammateNames.length > 0 ? (
+          <AppText variant="bodyStrong" align="center" style={{ color: accent }} testID="role-teammates">
+            {t('reveal.teammates', { names: view.teammateNames.join(', ') })}
+          </AppText>
+        ) : null}
 
-      {view.teammateNames.length > 0 ? (
-        <AppText variant="bodyStrong" align="center" style={{ color: accent }}>
-          {t('reveal.teammates', { names: view.teammateNames.join(', ') })}
-        </AppText>
-      ) : null}
-
-      {view.intel?.kind === 'innocent' ? (
-        <AppText variant="bodyStrong" align="center">
-          {t('reveal.innocent', { name: view.intel.name })}
-        </AppText>
-      ) : null}
-      {view.intel?.kind === 'suspects' ? (
-        <AppText variant="bodyStrong" align="center">
-          {t('reveal.suspects', { a: view.intel.names[0], b: view.intel.names[1] })}
-        </AppText>
-      ) : null}
-      {tip ? (
-        <AppText variant="caption" tone="muted" align="center">
-          {tip}
-        </AppText>
-      ) : null}
+        {view.intel?.kind === 'innocent' ? (
+          <AppText variant="bodyStrong" align="center" testID="role-intel">
+            {t('reveal.innocent', { name: view.intel.name })}
+          </AppText>
+        ) : null}
+        {view.intel?.kind === 'suspects' ? (
+          <AppText variant="bodyStrong" align="center" testID="role-intel">
+            {t('reveal.suspects', { a: view.intel.names[0], b: view.intel.names[1] })}
+          </AppText>
+        ) : null}
+        {tip ? (
+          <AppText variant="caption" tone="muted" align="center">
+            {tip}
+          </AppText>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -148,16 +157,34 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: RADIUS.xl,
     borderWidth: 2,
-    padding: SPACE.xl,
-    gap: SPACE.md,
+    paddingHorizontal: SPACE.xl,
+    paddingVertical: SPACE.xl,
+    gap: SPACE.lg,
     overflow: 'hidden',
     alignItems: 'stretch',
     minHeight: 340,
     justifyContent: 'center',
   },
-  emoji: { fontSize: 56, lineHeight: 66, textAlign: 'center' },
-  wordBlock: { gap: SPACE.sm, alignItems: 'center' },
+  sectionRole: {
+    alignItems: 'center',
+    gap: SPACE.sm,
+  },
+  emoji: { fontSize: 48, lineHeight: 56, textAlign: 'center' },
+  roleTitle: { fontSize: 26, lineHeight: 32, letterSpacing: 0.5 },
+  divider: { height: 1, width: '100%' },
+  sectionSecret: {
+    alignItems: 'center',
+    gap: SPACE.sm,
+  },
+  sectionLabel: { letterSpacing: 1.5 },
   word: { marginVertical: SPACE.xs, width: '100%' },
   question: { marginVertical: SPACE.xs },
-  hint: { borderRadius: RADIUS.md, paddingHorizontal: SPACE.lg, paddingVertical: SPACE.sm },
+  imposterExplain: { fontSize: 18, lineHeight: 24 },
+  imposterTip: { maxWidth: 320 },
+  hint: {
+    borderRadius: RADIUS.md,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.sm,
+    marginTop: SPACE.xs,
+  },
 });

@@ -10,7 +10,7 @@ import { toast } from '../../components/Overlay';
 import { Screen } from '../../components/Screen';
 import { CLUE_TIMER_OPTIONS, DISCUSSION_TIMER_OPTIONS } from '../../game/engine/config';
 import { maxImposters, MIN_PLAYERS_FOR_JESTER, validateSetup } from '../../game/engine/validation';
-import { MODE_ORDER, MODES } from '../../game/modes';
+import { imposterIsUnaware, MODE_ORDER, MODES } from '../../game/modes';
 import { SCORE_LIMITS } from '../../game/scoring';
 import type { GameConfig, ScoringConfig } from '../../game/types';
 import { haptic } from '../../haptics';
@@ -369,11 +369,13 @@ export default function ConfigScreen() {
                 testID="config-hint"
               />
             ) : null}
-            <ToggleRow
-              label={t('config.teammates')}
-              value={config.impostersSeeTeammates}
-              onChange={(v) => set({ impostersSeeTeammates: v })}
-            />
+            {!imposterIsUnaware(config.mode) ? (
+              <ToggleRow
+                label={t('config.teammates')}
+                value={config.impostersSeeTeammates}
+                onChange={(v) => set({ impostersSeeTeammates: v })}
+              />
+            ) : null}
             {config.mode === 'undercover' ? (
               <ToggleRow
                 label={t('config.undercoverAware')}
