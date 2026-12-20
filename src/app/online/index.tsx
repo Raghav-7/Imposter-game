@@ -112,13 +112,11 @@ export default function OnlineEntryScreen() {
         testID="online-join"
       />
 
-      <SectionTitle hint="Paste your deployed https:// Cloudflare Worker URL (required on release builds)">
-        Server URL
-      </SectionTitle>
+      <SectionTitle hint="Already set to the live server — only change for self-hosting">Server URL</SectionTitle>
       <TextInput
         value={serverUrl}
         onChangeText={setServerUrl}
-        placeholder="http://10.0.2.2:8787"
+        placeholder="https://imposter-party-online.imposter-raghav.workers.dev"
         placeholderTextColor={p.textFaint}
         autoCapitalize="none"
         autoCorrect={false}

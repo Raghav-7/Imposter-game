@@ -22,7 +22,8 @@ export interface OnlineClientState {
 }
 
 const DEFAULT_SERVER_URL =
-  (typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_ONLINE_SERVER_URL) || 'http://10.0.2.2:8787';
+  (typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_ONLINE_SERVER_URL) ||
+  'https://imposter-party-online.imposter-raghav.workers.dev';
 
 const SESSION_KEY = 'ip.onlineSession.v1';
 

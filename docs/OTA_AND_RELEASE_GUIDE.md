@@ -12,12 +12,13 @@
   - `plugins/withOfflineRelease` removed from `app.json` so release builds permit `android.permission.INTERNET` for Online Multiplayer and best-effort OTA checks.
 - **Offline safety:** `fallbackToCacheTimeout: 0` ensures offline users boot **immediately** from the embedded JS bundle with zero blocking or error dialogs.
 
-## Important: Linking an EAS Project (User Action Needed)
+## Linking Status (Linked & Ready!)
 
-`updates.url` and `extra.eas.projectId` are intentionally **not** fabricated. Before publishing an OTA update:
-1. Sign in to a free Expo account: `npx eas-cli login`
-2. Link this repo: `npx eas-cli init` (adds `extra.eas.projectId` and `updates.url` to `app.json`).
-3. Rebuild one native APK/AAB so the linked URL is baked in.
+- **EAS Owner:** `raghav_07`
+- **Project ID:** `8dc06dc3-eba9-47e5-8858-642397830920`
+- **Update URL:** `https://u.expo.dev/8dc06dc3-eba9-47e5-8858-642397830920`
+- **Channel header:** `expo-channel-name: production` (configured in `app.json` and `AndroidManifest.xml`).
+- **Live Online Server URL:** `https://imposter-party-online.imposter-raghav.workers.dev` (default in `src/online/client.ts`).
 
 ## Publishing OTA Updates (JS / Assets / Words / UI Only)
 
