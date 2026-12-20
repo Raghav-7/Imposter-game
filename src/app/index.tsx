@@ -1,6 +1,7 @@
 import { Redirect, router, useFocusEffect } from 'expo-router';
+import * as Updates from 'expo-updates';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { setMusicWanted } from '../audio/sound';
 import { AppText } from '../components/AppText';
@@ -13,7 +14,7 @@ import { BUILT_IN_CATEGORIES, totalBuiltInWords } from '../data/words';
 import type { GameState } from '../game/types';
 import { useT } from '../localization';
 import { discardSavedGame, getGameState, loadSavedGame, resumeGame } from '../state/gameStore';
-import { useSettings } from '../state/settings';
+import { updateSettings, useSettings } from '../state/settings';
 import { RADIUS, SPACE, usePalette } from '../theme';
 import { useGuardedCallback } from '../utils/useGuardedCallback';
 
@@ -23,8 +24,12 @@ export default function HomeScreen() {
   const t = useT();
   const p = usePalette();
   const settings = useSettings();
+  const { isUpdatePending } = Updates.useUpdates();
   const [saved, setSaved] = useState<GameState | null>(null);
   const checkedSave = useRef(false);
+  const isLight = p.scheme === 'light';
+  const paperBorder = isLight ? '#1E1926' : '#FFFFFF38';
+  const paperShadowStyle = isLight ? styles.paperShadow : styles.darkPaperShadow;
 
   useFocusEffect(
     useCallback(() => {
@@ -86,41 +91,52 @@ export default function HomeScreen() {
 
   return (
     <Screen contentStyle={styles.content}>
+      <View style={styles.topBar}>
+        {isUpdatePending ? (
+          <Pressable
+            onPress={() => void Updates.reloadAsync()}
+            accessibilityRole="button"
+            testID="home-update-ready"
+            style={[styles.updatePill, { borderColor: paperBorder }]}
+          >
+            <AppText variant="caption" style={styles.updatePillText}>
+              ↻ Update ready — tap to reload
+            </AppText>
+          </Pressable>
+        ) : (
+          <View />
+        )}
+        <Pressable
+          onPress={() => updateSettings({ theme: isLight ? 'dark' : 'light' })}
+          accessibilityRole="button"
+          accessibilityLabel={isLight ? 'Switch to dark mode' : 'Switch to light mode'}
+          testID="home-theme-toggle"
+          style={({ pressed }) => [
+            styles.themePill,
+            { backgroundColor: pressed ? p.surfaceHigh : p.surface, borderColor: paperBorder },
+            paperShadowStyle,
+          ]}
+        >
+          <AppText variant="caption" style={{ color: p.text, fontWeight: '800' }}>
+            {isLight ? '🌙 Dark' : '☀️ Light'}
+          </AppText>
+        </Pressable>
+      </View>
+
       <FadeIn style={styles.hero}>
         <Pulse>
-          {p.scheme === 'light' ? (
-            <View collapsable={false} style={[styles.paperEmblem, { borderColor: p.border }, styles.paperShadow]}>
-              <AppText style={styles.paperEmblemEmoji} accessible={false}>
-                🎭
-              </AppText>
-            </View>
-          ) : (
-            <View collapsable={false} style={[styles.logoWrap, { backgroundColor: 'transparent' }]}>
-              <Image
-                source={require('../../assets/images/logo.png')}
-                style={styles.logo}
-                accessibilityIgnoresInvertColors
-                accessible={false}
-              />
-            </View>
-          )}
+          <View collapsable={false} style={[styles.paperEmblem, { borderColor: paperBorder }, paperShadowStyle]}>
+            <AppText style={styles.paperEmblemEmoji} accessible={false}>
+              🎭
+            </AppText>
+          </View>
         </Pulse>
         <AppText variant="hero" align="center" accessibilityRole="header" style={styles.title}>
           IMPOSTER
         </AppText>
-        <View
-          style={[
-            styles.partyTag,
-            p.scheme === 'light'
-              ? { backgroundColor: '#FFD166', borderWidth: 2, borderColor: p.border, transform: [{ rotate: '0deg' }] }
-              : { backgroundColor: p.danger },
-          ]}
-        >
-          <AppText
-            variant="label"
-            style={[styles.partyText, p.scheme === 'light' ? { color: '#1E1926', letterSpacing: 2.5 } : null]}
-          >
-            {p.scheme === 'light' ? 'PARTY EDITION' : 'PARTY'}
+        <View style={[styles.partyTag, { backgroundColor: '#FFD166', borderWidth: 2, borderColor: paperBorder }]}>
+          <AppText variant="label" style={[styles.partyText, { color: '#1E1926', letterSpacing: 2.5 }]}>
+            PARTY EDITION
           </AppText>
         </View>
         <AppText variant="body" tone="muted" align="center" style={styles.tagline}>
@@ -165,71 +181,47 @@ export default function HomeScreen() {
       ) : null}
 
       <FadeIn delay={120} style={styles.actions}>
-        {p.scheme === 'light' ? (
-          <>
-            <Pressable
-              onPress={() => go('/setup/players')}
-              accessibilityRole="button"
-              accessibilityLabel={t('home.play')}
-              testID="home-play"
-              style={({ pressed }) => [
-                styles.paperPlayBtn,
-                { borderColor: p.border, opacity: pressed ? 0.92 : 1 },
-                styles.paperShadow,
-              ]}
-            >
-              <AppText variant="heading" style={styles.paperPlayTitle}>
-                {`▶  ${t('home.play')}`}
-              </AppText>
-              <AppText variant="caption" style={styles.paperPlaySub}>
-                {t('home.playHint')}
-              </AppText>
-            </Pressable>
-            <Pressable
-              onPress={() => go('/online')}
-              accessibilityRole="button"
-              accessibilityLabel="Online Multiplayer"
-              testID="home-online"
-              style={({ pressed }) => [
-                styles.paperOnlineBtn,
-                { backgroundColor: pressed ? p.surfaceHigh : p.surface, borderColor: p.border },
-                styles.paperShadow,
-              ]}
-            >
-              <View style={[styles.tileBadge, { backgroundColor: '#4CC9F0', borderColor: p.border }]}>
-                <AppText style={styles.tileEmoji}>🌐</AppText>
-              </View>
-              <View style={styles.flex}>
-                <AppText variant="bodyStrong" style={{ color: p.text }}>
-                  Online Multiplayer
-                </AppText>
-                <AppText variant="caption" tone="muted">
-                  Join with a 6-letter room code
-                </AppText>
-              </View>
-            </Pressable>
-          </>
-        ) : (
-          <>
-            <Button
-              label={t('home.play')}
-              hint={t('home.playHint')}
-              size="xl"
-              icon="play"
-              onPress={() => go('/setup/players')}
-              haptics="confirm"
-              testID="home-play"
-            />
-            <Button
-              label="Online Multiplayer"
-              hint="Play across phones with room codes & chat"
-              variant="secondary"
-              icon="globe"
-              onPress={() => go('/online')}
-              testID="home-online"
-            />
-          </>
-        )}
+        <Pressable
+          onPress={() => go('/setup/players')}
+          accessibilityRole="button"
+          accessibilityLabel={t('home.play')}
+          testID="home-play"
+          style={({ pressed }) => [
+            styles.paperPlayBtn,
+            { borderColor: paperBorder, opacity: pressed ? 0.92 : 1 },
+            paperShadowStyle,
+          ]}
+        >
+          <AppText variant="heading" style={styles.paperPlayTitle}>
+            {`▶  ${t('home.play')}`}
+          </AppText>
+          <AppText variant="caption" style={styles.paperPlaySub}>
+            {t('home.playHint')}
+          </AppText>
+        </Pressable>
+        <Pressable
+          onPress={() => go('/online')}
+          accessibilityRole="button"
+          accessibilityLabel="Online Multiplayer"
+          testID="home-online"
+          style={({ pressed }) => [
+            styles.paperOnlineBtn,
+            { backgroundColor: pressed ? p.surfaceHigh : p.surface, borderColor: paperBorder },
+            paperShadowStyle,
+          ]}
+        >
+          <View style={[styles.tileBadge, { backgroundColor: '#4CC9F0', borderColor: paperBorder }]}>
+            <AppText style={styles.tileEmoji}>🌐</AppText>
+          </View>
+          <View style={styles.flex}>
+            <AppText variant="bodyStrong" style={{ color: p.text }}>
+              Online Multiplayer
+            </AppText>
+            <AppText variant="caption" tone="muted">
+              Join with a 6-letter room code
+            </AppText>
+          </View>
+        </Pressable>
       </FadeIn>
 
       <FadeIn delay={220} style={styles.grid}>
@@ -242,11 +234,11 @@ export default function HomeScreen() {
             testID={`home-${tile.key}`}
             style={({ pressed }) => [
               styles.tile,
-              { backgroundColor: pressed ? p.surfaceHigh : p.surface, borderColor: p.border },
-              p.scheme === 'light' ? styles.paperShadow : null,
+              { backgroundColor: pressed ? p.surfaceHigh : p.surface, borderColor: paperBorder },
+              paperShadowStyle,
             ]}
           >
-            <View style={[styles.tileBadge, { backgroundColor: tile.bg, borderColor: p.border }]}>
+            <View style={[styles.tileBadge, { backgroundColor: tile.bg, borderColor: paperBorder }]}>
               <AppText style={styles.tileEmoji}>{tile.emoji}</AppText>
             </View>
             <AppText variant="bodyStrong" numberOfLines={1} adjustsFontSizeToFit>
@@ -264,7 +256,29 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingTop: SPACE.xl, gap: SPACE.lg },
+  content: { paddingTop: SPACE.md, gap: SPACE.lg },
+  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACE.sm },
+  themePill: {
+    borderRadius: RADIUS.pill,
+    borderWidth: 2,
+    paddingHorizontal: SPACE.md,
+    paddingVertical: 6,
+  },
+  updatePill: {
+    backgroundColor: '#FFD166',
+    borderRadius: RADIUS.pill,
+    borderWidth: 2,
+    paddingHorizontal: SPACE.md,
+    paddingVertical: 6,
+  },
+  updatePillText: { color: '#1E1926', fontWeight: '800' },
+  darkPaperShadow: {
+    elevation: 4,
+    shadowColor: '#000000',
+    shadowOffset: { width: 3, height: 3 },
+    shadowOpacity: 0.75,
+    shadowRadius: 0,
+  },
   hero: { alignItems: 'center' },
   logoWrap: {
     width: 124,

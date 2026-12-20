@@ -151,9 +151,17 @@ export default function ConfigScreen() {
               style={[
                 styles.mode,
                 {
-                  backgroundColor: selected ? p.primarySoft : p.surface,
-                  borderColor: selected ? p.primary : p.border,
+                  backgroundColor: selected ? (p.scheme === 'light' ? '#FFF3B0' : '#2B234A') : p.surface,
+                  borderColor: selected
+                    ? p.scheme === 'light'
+                      ? '#1E1926'
+                      : '#FFD166'
+                    : p.scheme === 'light'
+                      ? '#1E1926'
+                      : '#FFFFFF38',
+                  borderWidth: 2,
                 },
+                p.scheme === 'light' ? styles.paperCardShadow : styles.darkCardShadow,
               ]}
             >
               <View style={styles.modeHead}>
@@ -485,7 +493,21 @@ const styles = StyleSheet.create({
   summary: { flexDirection: 'row', gap: SPACE.sm, flexWrap: 'wrap' },
   modes: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm },
   note: { marginTop: SPACE.xl, paddingVertical: SPACE.md },
-  mode: { flexBasis: '47%', flexGrow: 1, borderRadius: RADIUS.lg, borderWidth: 1.5, padding: SPACE.md, gap: 4 },
+  mode: { flexBasis: '47%', flexGrow: 1, borderRadius: RADIUS.lg, borderWidth: 2, padding: SPACE.md, gap: 4 },
+  paperCardShadow: {
+    elevation: 3,
+    shadowColor: '#1E1926',
+    shadowOffset: { width: 3, height: 3 },
+    shadowOpacity: 1,
+    shadowRadius: 0,
+  },
+  darkCardShadow: {
+    elevation: 3,
+    shadowColor: '#000000',
+    shadowOffset: { width: 3, height: 3 },
+    shadowOpacity: 0.7,
+    shadowRadius: 0,
+  },
   modeHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   modeIconBadge: {
     width: 40,
