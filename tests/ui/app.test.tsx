@@ -18,23 +18,13 @@ jest.setTimeout(120_000);
 installUiHarness();
 
 describe('app UI', () => {
-  it('home shows primary actions', async () => {
+  it('home shows primary actions without Quick Play or ambiguous hint toggle', async () => {
     await renderApp();
     expect(screen.getByTestId('home-play')).toBeTruthy();
-    expect(screen.getByTestId('home-quick')).toBeTruthy();
+    expect(screen.getByTestId('home-online')).toBeTruthy();
+    expect(screen.queryByTestId('home-quick')).toBeNull();
+    expect(screen.queryByTestId('home-hint')).toBeNull();
     expect(screen.getByText('Rules')).toBeTruthy();
-  });
-
-  it('home hint toggle: off by default, and Quick Play follows it', async () => {
-    await renderApp();
-    expect(configStore.get().imposterHint).toBe(false);
-    expect(screen.getByText('No hint. Imposter gets nothing')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('home-hint'));
-    expect(configStore.get().imposterHint).toBe(true);
-    expect(screen.getByText('Imposter sees the category')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('home-quick'));
-    await tick(500);
-    expect(getGameState().config.imposterHint).toBe(true);
   });
 
   it('plays a full classic game through the UI and records stats', async () => {

@@ -38,6 +38,8 @@ export function PeekOverlay({ state, onClose }: { state: GameState; onClose: () 
   const alive = state.round?.alive ?? [];
   const nameOf = (id: string) => state.players.find((pl) => pl.id === id)?.name ?? '?';
   const view = step.kind === 'show' ? getSecretView(state, step.playerId) : null;
+  const detResults =
+    step.kind === 'show' && state.round?.night ? (state.round.night.detectiveResults[step.playerId] ?? []) : [];
 
   return (
     <Modal visible animationType="fade" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
@@ -87,7 +89,26 @@ export function PeekOverlay({ state, onClose }: { state: GameState; onClose: () 
             }}
           />
         ) : (
-          <View style={styles.body}>{view ? <RoleCard view={view} /> : null}</View>
+          <View style={styles.body}>
+            {view ? <RoleCard view={view} /> : null}
+            {detResults.length > 0 ? (
+              <View style={styles.intelBox}>
+                <AppText variant="label" tone="muted" align="center">
+                  {t('night.detectiveHistory')}
+                </AppText>
+                {detResults.map((h, i) => (
+                  <AppText
+                    key={`${h.targetId}-${i}`}
+                    variant="bodyStrong"
+                    align="center"
+                    tone={h.isImposter ? 'danger' : 'success'}
+                  >
+                    {`${nameOf(h.targetId)} — ${t(h.isImposter ? 'night.resultImposter' : 'night.resultClean')}`}
+                  </AppText>
+                ))}
+              </View>
+            ) : null}
+          </View>
         )}
         {step.kind === 'show' ? (
           <Button
@@ -117,4 +138,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: SPACE.lg,
   },
+  intelBox: { gap: SPACE.xs, marginTop: SPACE.sm },
 });

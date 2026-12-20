@@ -9,6 +9,7 @@ import {
   getNextStep,
   getSecretView,
   isHunted,
+  maxImposters,
   resolveNight,
   seedFromNumber,
   submitNightAction,
@@ -16,7 +17,8 @@ import {
   type GameState,
   type PlayerId,
 } from '../../src/game';
-import { decodeSave, encodeSave } from '../../src/game/engine/persist';
+import { decodeSave, encodeSave, validateGameState } from '../../src/game/engine/persist';
+import { emptyStats, recordRound } from '../../src/state/stats';
 import {
   apply,
   builtInSource,
@@ -216,20 +218,81 @@ describe('Nightfall simultaneous night resolution', () => {
     expect(getNextStep(s2)).toEqual({ kind: 'result', winners: ['jester', 'imposters'], reason: 'jesterVotedOut' });
   });
 
-  it('imposter parity triggers immediately after night elimination', () => {
+  it('always deals a secret word in Nightfall, supports Imposter hint, and enforces 7+/10+ caps', () => {
+    expect(maxImposters(5, { mode: 'nightfall', roles: { jester: false } })).toBe(1);
+    expect(maxImposters(6, { mode: 'nightfall', roles: { jester: false } })).toBe(1);
+    expect(maxImposters(7, { mode: 'nightfall', roles: { jester: false } })).toBe(2);
+    expect(maxImposters(10, { mode: 'nightfall', roles: { jester: false } })).toBe(3);
+
+    // Non-imposters always get the word; Imposter gets null (+ category hint when imposterHint is on).
+    const withHint = startGame(makePlayers(7), nfConfig({ imposterCount: 1, imposterHint: true }));
+    const word = withHint.round!.setup.word.word;
+    expect(word.length).toBeGreaterThan(0);
+    const imp = idsWithRole(withHint, 'imposter')[0]!;
+    const civ = idsWithRole(withHint, 'civilian')[0]!;
+    const healer = idsWithRole(withHint, 'healer')[0]!;
+    const det = idsWithRole(withHint, 'detective')[0]!;
+    expect(getSecretView(withHint, civ)!.word).toBe(word);
+    expect(getSecretView(withHint, healer)!.word).toBe(word);
+    expect(getSecretView(withHint, det)!.word).toBe(word);
+    expect(getSecretView(withHint, imp)!.word).toBeNull();
+    expect(getSecretView(withHint, imp)!.categoryHint).toBe(withHint.round!.setup.word.categoryName);
+
+    // Hint off: Imposter still gets no word and no category hint; Civilians still get the word.
+    const noHint = startGame(makePlayers(7), nfConfig({ imposterCount: 1, imposterHint: false }));
+    expect(noHint.round!.setup.word.word.length).toBeGreaterThan(0);
+    expect(getSecretView(noHint, idsWithRole(noHint, 'civilian')[0]!)!.word).toBe(noHint.round!.setup.word.word);
+    expect(getSecretView(noHint, idsWithRole(noHint, 'imposter')[0]!)!.categoryHint).toBeNull();
+  });
+
+  it('imposter parity triggers cleanly (no instant Night 1 win at 7p / 2i)', () => {
     const s = enterNight(
       startGame(
-        makePlayers(6),
+        makePlayers(7),
         nfConfig({ imposterCount: 2, roles: { detective: false, jester: false, healer: true } }),
       ),
     );
     const [imp1, imp2] = idsWithRole(s, 'imposter') as [PlayerId, PlayerId];
-    const [c1, c2] = idsWithRole(s, 'civilian') as [PlayerId, PlayerId];
+    const [c1, c2, c3] = idsWithRole(s, 'civilian') as [PlayerId, PlayerId, PlayerId];
     let r = submitNightAction(s.round!, s.config, imp1, { kind: 'eliminate', targetId: c1 }, false);
     r = submitNightAction(r, s.config, imp2, { kind: 'eliminate', targetId: c2 }, false);
     r = resolveNight(r, s.config);
-    // 2 imposters vs 2 non-imposters remaining → parity!
+    // 2 imposters vs 3 non-imposters after Night 1 -> game continues to Day 1!
+    expect(evaluateNightfallWin(r)).toEqual({ kind: 'continue' });
+    // One more night kill brings it to 2 vs 2 -> parity!
+    r = { ...r, night: createNightState(r.alive, 2, seedFromNumber(2), r.night) };
+    r = submitNightAction(r, s.config, imp1, { kind: 'eliminate', targetId: c3 }, false);
+    r = resolveNight(r, s.config);
     expect(evaluateNightfallWin(r)).toEqual({ kind: 'result', winners: ['imposters'], reason: 'imposterParity' });
+  });
+
+  it('rejects corrupt NIGHT_REPORT save and excludes night deaths from timesCaught', () => {
+    const s = enterNight(startGame(makePlayers(6), nfConfig({ imposterCount: 1 })));
+    const bad = {
+      ...s,
+      phase: 'NIGHT_REPORT',
+      round: { ...s.round!, night: { ...s.round!.night!, lastOutcome: null } },
+    };
+    expect(validateGameState(bad)).toBeNull();
+
+    // Friendly fire night kill of an imposter must NOT increment timesCaught.
+    const ff = enterNight(startGame(makePlayers(8), nfConfig({ imposterCount: 2, impostersSeeTeammates: false })));
+    const [imp1, imp2] = idsWithRole(ff, 'imposter') as [PlayerId, PlayerId];
+    let r = submitNightAction(ff.round!, ff.config, imp1, { kind: 'eliminate', targetId: imp2 }, false);
+    r = submitNightAction(r, ff.config, imp2, { kind: 'eliminate', targetId: imp1 }, false);
+    r = resolveNight(r, ff.config);
+    const finished: GameState = {
+      ...ff,
+      phase: 'ROUND_RESULT',
+      round: {
+        ...r,
+        result: { winners: ['civilians'], reason: 'allCaught', scoreDeltas: {}, breakdown: [] },
+      },
+    };
+    const nextStats = recordRound(emptyStats(), finished);
+    for (const p of Object.values(nextStats.players)) {
+      expect(p.timesCaught).toBe(0);
+    }
   });
 
   it('round-trips Nightfall active save safely', () => {
@@ -245,11 +308,13 @@ describe('Nightfall simultaneous night resolution', () => {
     const src = builtInSource();
     for (let i = 0; i < 200; i++) {
       const n = 5 + rng.int(11); // 5..15
-      const maxI = Math.min(3, Math.floor((n - 2) / 2));
+      const jester = rng.int(2) === 0;
+      const maxI = Math.max(1, maxImposters(n, { mode: 'nightfall', roles: { jester } }));
       const cfg = nfConfig({
         imposterCount: 1 + rng.int(maxI),
         impostersSeeTeammates: rng.int(2) === 0,
-        roles: { healer: rng.int(4) !== 0, detective: rng.int(2) === 0, jester: rng.int(2) === 0 },
+        imposterHint: rng.int(2) === 0,
+        roles: { healer: rng.int(4) !== 0, detective: rng.int(2) === 0, jester },
       });
       const res = createRoundSetup(makePlayers(n), cfg, src, seedFromNumber(i + 1));
       if (!res.ok) throw new Error(res.errors.join(','));

@@ -6,14 +6,17 @@ import { Pressable, Share, StyleSheet, View } from 'react-native';
 import { AppText } from '../../components/AppText';
 import { Button } from '../../components/Button';
 import { ChatSheet } from '../../components/ChatSheet';
-import { Card, Divider, Pill, SectionTitle, ToggleRow } from '../../components/controls';
+import { Card, Divider, Pill, SectionTitle, Stepper, ToggleRow } from '../../components/controls';
 import { toast } from '../../components/Overlay';
 import { Screen } from '../../components/Screen';
-import { MODE_ORDER, MODES } from '../../game/modes';
+import { maxImposters } from '../../game/engine/validation';
+import { MODE_ORDER, MODES, NIGHTFALL_MAX_PLAYERS } from '../../game/modes';
+import { useT } from '../../localization';
 import { leaveOnlineRoom, sendOnlineCommand, useOnlineState } from '../../online/client';
 import { RADIUS, SPACE, usePalette } from '../../theme';
 
 export default function OnlineLobbyScreen() {
+  const t = useT();
   const p = usePalette();
   const online = useOnlineState();
   const view = online.view;
@@ -40,7 +43,9 @@ export default function OnlineLobbyScreen() {
   const isHost = view.self.isHost;
   const me = view.members.find((m) => m.id === view.self.playerId);
   const minPlayers = view.mode === 'nightfall' ? 5 : 3;
-  const canStart = isHost && view.members.length >= minPlayers;
+  const maxPlayers = view.mode === 'nightfall' ? NIGHTFALL_MAX_PLAYERS : 20;
+  const maxImp = Math.max(1, maxImposters(view.members.length, view.config));
+  const canStart = isHost && view.members.length >= minPlayers && view.members.length <= maxPlayers;
 
   const shareRoom = async () => {
     await Share.share({ message: `Join my Imposter Party room: ${view.roomCode}` }).catch(() => undefined);
@@ -77,7 +82,7 @@ export default function OnlineLobbyScreen() {
             />
             {isHost ? (
               <Button
-                label="Start Game"
+                label="Start"
                 icon="play"
                 size="md"
                 style={styles.flex}
@@ -123,7 +128,7 @@ export default function OnlineLobbyScreen() {
         </Card>
       ) : null}
 
-      <SectionTitle hint={`Min ${minPlayers} players`}>{`Players (${view.members.length})`}</SectionTitle>
+      <SectionTitle hint={`Min ${minPlayers} · Max ${maxPlayers}`}>{`Players (${view.members.length})`}</SectionTitle>
       <Card style={styles.listCard}>
         {view.members.map((m, i) => (
           <React.Fragment key={m.id}>
@@ -170,9 +175,7 @@ export default function OnlineLobbyScreen() {
               ]}
               testID={`lobby-mode-${id}`}
             >
-              <AppText variant="bodyStrong">
-                {MODES[id].emoji} {id[0]!.toUpperCase() + id.slice(1)}
-              </AppText>
+              <AppText variant="bodyStrong">{`${MODES[id].emoji} ${t(`mode.${id}.name`)}`}</AppText>
             </Pressable>
           );
         })}
@@ -180,10 +183,35 @@ export default function OnlineLobbyScreen() {
 
       {isHost ? (
         <Card style={[styles.listCard, styles.gapTop]}>
+          <View style={styles.memberRow}>
+            <AppText variant="bodyStrong" style={styles.flex}>
+              {`Imposters (${Math.min(view.config.imposterCount, maxImp)})`}
+            </AppText>
+            <Stepper
+              value={Math.min(view.config.imposterCount, maxImp)}
+              min={1}
+              max={maxImp}
+              onChange={(v) => sendOnlineCommand({ type: 'UPDATE_CONFIG', patch: { imposterCount: v } })}
+              label="Imposters"
+            />
+          </View>
+          {view.config.mode === 'classic' || view.config.mode === 'chaos' || view.config.mode === 'nightfall' ? (
+            <ToggleRow
+              label="Imposter hint"
+              hint="Imposter sees the category name"
+              value={view.config.imposterHint}
+              onChange={(v) => sendOnlineCommand({ type: 'UPDATE_CONFIG', patch: { imposterHint: v } })}
+            />
+          ) : null}
           <ToggleRow
             label="Imposters know each other"
             value={view.config.impostersSeeTeammates}
             onChange={(v) => sendOnlineCommand({ type: 'UPDATE_CONFIG', patch: { impostersSeeTeammates: v } })}
+          />
+          <ToggleRow
+            label="Allow abstaining"
+            value={view.config.allowAbstain}
+            onChange={(v) => sendOnlineCommand({ type: 'UPDATE_CONFIG', patch: { allowAbstain: v } })}
           />
           {view.config.mode === 'nightfall' ? (
             <ToggleRow

@@ -137,7 +137,6 @@ function connectSocket(session: OnlineSession) {
   ws.onopen = () => {
     reconnectAttempts = 0;
     ws.send(JSON.stringify({ type: 'AUTH', sessionToken: session.sessionToken }));
-    setState({ status: 'connected', error: null });
   };
 
   ws.onmessage = (event) => {
@@ -167,9 +166,21 @@ function connectSocket(session: OnlineSession) {
     if (!manualClose) setState({ error: 'Connection error. Retrying…' });
   };
 
-  ws.onclose = () => {
+  ws.onclose = (ev) => {
     if (socket === ws) socket = null;
     if (manualClose || !state.session) return;
+    // Never retry forever on permanent auth failure (4001) or kick (4002).
+    if (ev && (ev.code === 4001 || ev.code === 4002)) {
+      manualClose = true;
+      void saveSession(null);
+      setState({
+        status: 'error',
+        session: null,
+        view: null,
+        error: ev.code === 4002 ? 'Removed from room.' : 'Session expired. Please rejoin.',
+      });
+      return;
+    }
     reconnectAttempts += 1;
     const delay = Math.min(10_000, 600 * 2 ** Math.min(reconnectAttempts, 4));
     setState({ status: 'reconnecting' });
@@ -177,6 +188,24 @@ function connectSocket(session: OnlineSession) {
       if (!manualClose && state.session) connectSocket(state.session);
     }, delay);
   };
+}
+
+async function fetchJsonWithTimeout(url: string, init: RequestInit, timeoutMs = 10_000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { ...init, signal: ctrl.signal });
+    const text = await res.text();
+    let data: Record<string, unknown> = {};
+    try {
+      data = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+    } catch {
+      data = { message: `Server returned non-JSON response (${res.status}).` };
+    }
+    return { res, data };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function createOnlineRoom(displayName: string, serverUrl = state.serverUrl): Promise<boolean> {
@@ -188,27 +217,26 @@ export async function createOnlineRoom(displayName: string, serverUrl = state.se
   const base = serverUrl.trim().replace(/\/+$/, '');
   setState({ status: 'connecting', serverUrl: base, error: null });
   try {
-    const res = await fetch(`${base}/api/rooms`, {
+    const { res, data } = await fetchJsonWithTimeout(`${base}/api/rooms`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ displayName: name }),
     });
-    const data = (await res.json()) as {
-      ok?: boolean;
-      roomCode?: string;
-      playerId?: string;
-      sessionToken?: string;
-      message?: string;
-    };
-    if (!res.ok || !data.roomCode || !data.playerId || !data.sessionToken) {
-      setState({ status: 'error', error: data.message ?? 'Could not create room.' });
+    const roomCode = typeof data.roomCode === 'string' ? data.roomCode : '';
+    const playerId = typeof data.playerId === 'string' ? data.playerId : '';
+    const sessionToken = typeof data.sessionToken === 'string' ? data.sessionToken : '';
+    if (!res.ok || !roomCode || !playerId || !sessionToken) {
+      setState({
+        status: 'error',
+        error: typeof data.message === 'string' ? data.message : 'Could not create room.',
+      });
       return false;
     }
     const session: OnlineSession = {
       serverUrl: base,
-      roomCode: data.roomCode,
-      playerId: data.playerId,
-      sessionToken: data.sessionToken,
+      roomCode,
+      playerId,
+      sessionToken,
       displayName: name,
     };
     setState({ session, view: null, error: null });
@@ -239,26 +267,25 @@ export async function joinOnlineRoom(
   const base = serverUrl.trim().replace(/\/+$/, '');
   setState({ status: 'connecting', serverUrl: base, error: null });
   try {
-    const res = await fetch(`${base}/api/rooms/${encodeURIComponent(code)}/join`, {
+    const { res, data } = await fetchJsonWithTimeout(`${base}/api/rooms/${encodeURIComponent(code)}/join`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ displayName: name }),
     });
-    const data = (await res.json()) as {
-      ok?: boolean;
-      playerId?: string;
-      sessionToken?: string;
-      message?: string;
-    };
-    if (!res.ok || !data.playerId || !data.sessionToken) {
-      setState({ status: 'error', error: data.message ?? 'Could not join room.' });
+    const playerId = typeof data.playerId === 'string' ? data.playerId : '';
+    const sessionToken = typeof data.sessionToken === 'string' ? data.sessionToken : '';
+    if (!res.ok || !playerId || !sessionToken) {
+      setState({
+        status: 'error',
+        error: typeof data.message === 'string' ? data.message : 'Could not join room.',
+      });
       return false;
     }
     const session: OnlineSession = {
       serverUrl: base,
       roomCode: code,
-      playerId: data.playerId,
-      sessionToken: data.sessionToken,
+      playerId,
+      sessionToken,
       displayName: name,
     };
     setState({ session, view: null, error: null });
@@ -287,15 +314,27 @@ export function sendOnlineCommand(cmd: ClientCommand): boolean {
 }
 
 export function leaveOnlineRoom() {
-  if (socket && socket.readyState === WebSocket.OPEN) {
+  const prev = socket;
+  manualClose = true;
+  clearReconnect();
+  if (prev && prev.readyState === WebSocket.OPEN) {
     try {
-      socket.send(JSON.stringify({ type: 'LEAVE_ROOM' }));
+      prev.send(JSON.stringify({ type: 'LEAVE_ROOM' }));
     } catch {
       // ignore
     }
+    // Brief flush delay so LEAVE_ROOM reaches the server before socket teardown.
+    setTimeout(() => {
+      try {
+        prev.close();
+      } catch {
+        // ignore
+      }
+    }, 80);
+  } else {
+    closeSocket();
   }
-  manualClose = true;
-  closeSocket();
+  socket = null;
   void saveSession(null);
   setState({ status: 'idle', session: null, view: null, error: null, mutedLocal: [] });
 }

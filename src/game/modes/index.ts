@@ -78,10 +78,10 @@ export const MODES: Readonly<Record<GameModeId, ModeDefinition>> = {
     id: 'nightfall',
     emoji: '🌙',
     huntedRole: 'imposter',
-    imposterSeesCategory: false,
+    imposterSeesCategory: true,
     oddContent: 'none',
     usesModifiers: false,
-    usesWords: false,
+    usesWords: true,
     hasNightPhase: true,
   },
 };

@@ -1,12 +1,12 @@
 import { DEFAULT_GAME_CONFIG, sanitizeConfig } from '../game/engine/config';
 import { allNightActionsIn, eligibleNightTargets, resolveNight, submitNightAction } from '../game/engine/night';
-import { getNextStep, maxVoteOut } from '../game/engine/outcome';
+import { getNextStep, lastBatch, maxVoteOut } from '../game/engine/outcome';
 import { createInitialState, type GameAction, gameReducer } from '../game/engine/reducer';
 import type { Seed } from '../game/engine/rng';
 import { getSecretView } from '../game/engine/secrets';
 import { createRoundSetup } from '../game/engine/setup';
-import { cleanText, normalizeKey } from '../game/engine/text';
-import { MAX_PLAYERS, MODES, imposterIsUnaware } from '../game/modes';
+import { charLength, cleanText, MAX_NAME_LENGTH, normalizeKey } from '../game/engine/text';
+import { MAX_PLAYERS, MODES, NIGHTFALL_MAX_PLAYERS, imposterIsUnaware } from '../game/modes';
 import { resolveVote, startVoting } from '../game/voting';
 import type { GameConfig, GameState, Player, PlayerId, WordSource } from '../game/types';
 import {
@@ -83,7 +83,23 @@ interface MemberRecord {
 }
 
 export type CommandResult =
-  { ok: true; broadcast: boolean; chatMessage?: ChatMessage } | { ok: false; code: string; message: string };
+  | { ok: true; broadcast: boolean; chatMessage?: ChatMessage; kickedPlayerId?: PlayerId }
+  | { ok: false; code: string; message: string };
+
+export interface SerializedRoom {
+  roomCode: string;
+  hostId: PlayerId;
+  members: MemberRecord[];
+  config: GameConfig;
+  status: 'lobby' | 'in_game';
+  game: GameState;
+  onlineVotes: Record<PlayerId, PlayerId[]>;
+  chat: ChatMessage[];
+  actionOrder: string[];
+  recentWords: string[];
+  expiresAt: number;
+  seq: number;
+}
 
 const MAX_CHAT_HISTORY = 120;
 const MAX_ACTION_IDS = 500;
@@ -147,16 +163,88 @@ export class RoomEngine {
     return `${prefix}_${hex}_${++this.seq}`;
   }
 
-  private recordAction(actionId?: string): boolean {
+  private recordAction(playerId: PlayerId, actionId?: string): boolean {
     if (!actionId) return true;
-    if (this.seenActions.has(actionId)) return false;
-    this.seenActions.add(actionId);
-    this.actionOrder.push(actionId);
+    const key = `${playerId}:${actionId}`;
+    if (this.seenActions.has(key)) return false;
+    this.seenActions.add(key);
+    this.actionOrder.push(key);
     if (this.actionOrder.length > MAX_ACTION_IDS) {
       const oldest = this.actionOrder.shift()!;
       this.seenActions.delete(oldest);
     }
     return true;
+  }
+
+  /** Periodic hook for Worker alarms / Node interval: runs host disconnect transfer. */
+  checkMaintenance(now = Date.now()): boolean {
+    return this.maybeTransferHost(now);
+  }
+
+  private pruneActivePlayer(playerId: PlayerId) {
+    const round = this.game.round;
+    if (this.status !== 'in_game' || !round) return;
+    const alive = round.alive.filter((id) => id !== playerId);
+    const clueOrder = round.clueOrder.filter((id) => id !== playerId);
+    let nextRound = { ...round, alive, clueOrder };
+
+    // Remove departed player from voters, candidates, and already-cast ballots targeting them.
+    if (this.game.phase === 'VOTING' && nextRound.voting) {
+      const nextVotes: Record<PlayerId, PlayerId[]> = {};
+      for (const [voter, targets] of Object.entries(this.onlineVotes)) {
+        if (voter === playerId) continue;
+        if (targets.length === 0) {
+          nextVotes[voter] = [];
+        } else if (!targets.includes(playerId)) {
+          nextVotes[voter] = targets;
+        }
+        // If a voter had picked the departed player, leave them unset so they can re-vote.
+      }
+      this.onlineVotes = nextVotes;
+      const voters = nextRound.voting.voters.filter((id) => id !== playerId);
+      const candidates = nextRound.voting.candidates.filter((id) => id !== playerId);
+      const voting = { ...nextRound.voting, voters, candidates };
+      nextRound = { ...nextRound, voting };
+      if (voters.length > 0 && voters.every((v) => this.onlineVotes[v] !== undefined)) {
+        const finalized = { ...voting, votes: { ...this.onlineVotes }, voterIndex: voters.length };
+        const outcome = resolveVote(finalized, this.game.config.tieRule, this.crypto.randomSeed());
+        this.game = {
+          ...this.game,
+          phase: 'VOTE_RESULT',
+          round: {
+            ...nextRound,
+            voting: outcome.nobodyOut ? null : finalized,
+            lastVote: outcome,
+            skippedVotes: nextRound.skippedVotes + outcome.unfilled,
+          },
+        };
+        this.onlineVotes = {};
+        return;
+      }
+    }
+
+    if (this.game.phase === 'VOTE_RESULT' && nextRound.lastVote?.tied.includes(playerId)) {
+      const tied = nextRound.lastVote.tied.filter((id) => id !== playerId);
+      nextRound = {
+        ...nextRound,
+        lastVote: { ...nextRound.lastVote, tied, needsRevote: tied.length > 1 },
+      };
+    }
+
+    // Remove departed actor from active Nightfall turn and auto-resolve if all remaining actors submitted.
+    if (this.game.phase === 'NIGHT_TURN' && nextRound.night) {
+      const order = nextRound.night.order.filter((id) => id !== playerId);
+      const actions = { ...nextRound.night.actions };
+      delete actions[playerId];
+      nextRound = { ...nextRound, night: { ...nextRound.night, order, actions } };
+      if (order.length > 0 && allNightActionsIn(nextRound.night!, alive)) {
+        const resolved = resolveNight(nextRound, this.game.config);
+        this.game = { ...this.game, phase: 'NIGHT_REPORT', round: resolved };
+        return;
+      }
+    }
+
+    this.game = { ...this.game, round: nextRound };
   }
 
   createMember(
@@ -165,9 +253,10 @@ export class RoomEngine {
   ): { ok: true; playerId: PlayerId; sessionToken: string } | { ok: false; code: string; message: string } {
     this.touch(now);
     if (this.status !== 'lobby') return { ok: false, code: 'GAME_IN_PROGRESS', message: 'Game already started.' };
-    if (this.members.size >= MAX_PLAYERS) return { ok: false, code: 'ROOM_FULL', message: 'Room is full.' };
+    const maxAllowed = this.config.mode === 'nightfall' ? NIGHTFALL_MAX_PLAYERS : MAX_PLAYERS;
+    if (this.members.size >= maxAllowed) return { ok: false, code: 'ROOM_FULL', message: 'Room is full.' };
     const name = cleanText(rawName);
-    if (name.length === 0 || name.length > 20) {
+    if (charLength(name) === 0 || charLength(name) > MAX_NAME_LENGTH) {
       return { ok: false, code: 'INVALID_NAME', message: 'Name must be 1–20 characters.' };
     }
     const key = normalizeKey(name);
@@ -266,16 +355,15 @@ export class RoomEngine {
       return this.chat.filter((c) => c.scope === 'ghost');
     }
     const impChat = this.canUseImposterChat(playerId);
-    return this.chat.filter(
-      (c) => c.scope === 'lobby' || c.scope === 'meeting' || (c.scope === 'imposters' && impChat),
-    );
+    // During an active game, hide closed lobby chat so badge count matches visible messages.
+    return this.chat.filter((c) => c.scope === 'meeting' || (c.scope === 'imposters' && impChat));
   }
 
   handleCommand(playerId: PlayerId, cmd: ClientCommand, now = Date.now()): CommandResult {
     this.touch(now);
     const member = this.members.get(playerId);
     if (!member) return { ok: false, code: 'UNAUTHORIZED', message: 'Not a member of this room.' };
-    if (!this.recordAction(cmd.actionId)) return { ok: true, broadcast: false };
+    if (!this.recordAction(playerId, cmd.actionId)) return { ok: true, broadcast: false };
 
     const isHost = playerId === this.hostId;
     const err = (code: string, message: string): CommandResult => ({ ok: false, code, message });
@@ -290,7 +378,8 @@ export class RoomEngine {
       case 'UPDATE_CONFIG': {
         if (!isHost) return err('HOST_ONLY', 'Only the host can change game settings.');
         if (this.status !== 'lobby') return err('BAD_PHASE', 'Only in lobby.');
-        this.config = sanitizeConfig({ ...this.config, ...cmd.patch });
+        // Online always enforces full phone voting so a modified client cannot soft-lock rounds.
+        this.config = sanitizeConfig({ ...this.config, ...cmd.patch, playStyle: 'full', voting: true });
         return { ok: true, broadcast: true };
       }
 
@@ -301,7 +390,8 @@ export class RoomEngine {
         if (!target) return err('NOT_FOUND', 'Player not found.');
         this.members.delete(cmd.targetId);
         this.tokenIndex.delete(target.token);
-        return { ok: true, broadcast: true };
+        this.pruneActivePlayer(cmd.targetId);
+        return { ok: true, broadcast: true, kickedPlayerId: cmd.targetId };
       }
 
       case 'MUTE_PLAYER': {
@@ -322,6 +412,7 @@ export class RoomEngine {
       case 'LEAVE_ROOM': {
         this.members.delete(playerId);
         this.tokenIndex.delete(member.token);
+        this.pruneActivePlayer(playerId);
         if (playerId === this.hostId) {
           this.hostId = '';
           this.maybeTransferHost(now);
@@ -343,7 +434,7 @@ export class RoomEngine {
           sessionId: this.nextId('s'),
         });
         if (!ok) return err('START_FAILED', 'Could not start game.');
-        if (this.config.mode !== 'nightfall') {
+        if (res.setup.word.word.length > 0) {
           this.recentWords = [...this.recentWords.filter((k) => k !== res.setup.word.key), res.setup.word.key].slice(
             -60,
           );
@@ -561,6 +652,11 @@ export class RoomEngine {
         if (!res.ok) return err('INVALID_SETUP', res.errors.join(','));
         const ok = this.dispatchLocal({ type: 'NEXT_ROUND', setup: res.setup, roundId: this.nextId('r') });
         if (!ok) return err('BAD_PHASE', 'Cannot start next round.');
+        if (res.setup.word.word.length > 0) {
+          this.recentWords = [...this.recentWords.filter((k) => k !== res.setup.word.key), res.setup.word.key].slice(
+            -60,
+          );
+        }
         this.onlineVotes = {};
         this.dispatchLocal({ type: 'BEGIN_REVEAL' });
         this.game = { ...this.game, phase: 'REVEAL_COMPLETE' };
@@ -668,7 +764,10 @@ export class RoomEngine {
     const detResults = round && night && rawRole === 'detective' ? (night.detectiveResults[playerId] ?? []) : [];
 
     const guesserId = round?.pendingGuesser ?? null;
-    const lastGuessRaw = round && round.guesses.length > 0 ? round.guesses[round.guesses.length - 1]! : null;
+    // Scope lastGuess to the active guesser so imposter #2 gets their own input/choices after #1 misses.
+    const lastGuessRaw = round && guesserId ? (round.guesses.find((g) => g.playerId === guesserId) ?? null) : null;
+    const step = getNextStep(this.game);
+    const batchCount = round ? lastBatch(round).length : 0;
 
     return {
       protocolVersion: PROTOCOL_VERSION,
@@ -693,6 +792,10 @@ export class RoomEngine {
       history: this.game.history.slice(),
       clueOrder: round?.clueOrder ?? [],
       direction: round?.setup.direction ?? 'clockwise',
+      modifiers: round ? round.setup.modifiers.slice() : [],
+      nextStep: step.kind,
+      nextGuesserId: step.kind === 'guess' ? step.playerId : null,
+      lastBatchCount: batchCount,
       self: {
         playerId,
         isHost: playerId === this.hostId,
@@ -747,7 +850,7 @@ export class RoomEngine {
           ? {
               winners: round.result?.winners ?? [],
               reason: round.result?.reason ?? 'allCaught',
-              word: this.config.mode === 'nightfall' ? null : round.setup.word.word,
+              word: round.setup.word.word.length > 0 ? round.setup.word.word : null,
               altWord: round.setup.altWord,
               categoryName: round.setup.word.categoryName,
               roles: { ...round.setup.roles },
@@ -759,7 +862,48 @@ export class RoomEngine {
     };
   }
 
-  /** Serializes a minimal snapshot for Durable Object persistence. */
+  /** Serializes a minimal snapshot for Durable Object persistence across hibernation. */
+  serialize(): SerializedRoom {
+    return {
+      roomCode: this.roomCode,
+      hostId: this.hostId,
+      members: [...this.members.values()].map((m) => ({ ...m, chatTimestamps: m.chatTimestamps.slice() })),
+      config: this.config,
+      status: this.status,
+      game: this.game,
+      onlineVotes: { ...this.onlineVotes },
+      chat: this.chat.slice(),
+      actionOrder: this.actionOrder.slice(),
+      recentWords: this.recentWords.slice(),
+      expiresAt: this.expiresAt,
+      seq: this.seq,
+    };
+  }
+
+  static fromSerialized(
+    data: SerializedRoom,
+    wordSource: WordSource,
+    crypto: CryptoProvider = defaultCryptoProvider(),
+  ): RoomEngine {
+    const engine = new RoomEngine(data.roomCode, wordSource, crypto);
+    engine.hostId = data.hostId;
+    engine.config = sanitizeConfig(data.config);
+    engine.status = data.status;
+    engine.game = data.game;
+    engine.onlineVotes = { ...data.onlineVotes };
+    engine.chat = data.chat.slice(-MAX_CHAT_HISTORY);
+    engine.actionOrder = data.actionOrder.slice(-MAX_ACTION_IDS);
+    engine.seenActions = new Set(engine.actionOrder);
+    engine.recentWords = data.recentWords.slice(-60);
+    engine.expiresAt = data.expiresAt;
+    engine.seq = data.seq;
+    for (const m of data.members) {
+      engine.members.set(m.id, { ...m, chatTimestamps: m.chatTimestamps.slice() });
+      engine.tokenIndex.set(m.token, m.id);
+    }
+    return engine;
+  }
+
   getMaxVoteOut(): number {
     return this.game.round ? maxVoteOut(this.game.round) : 1;
   }

@@ -89,18 +89,22 @@ export function VoteResultPhase({ state }: { state: GameState }) {
             {t('result.nobodyOut')}
           </AppText>
           <AppText variant="body" tone="muted" align="center">
-            {t('result.nobodyOutBody')}
+            {state.config.mode === 'nightfall' ? t('night.nobodyOutBody') : t('result.nobodyOutBody')}
           </AppText>
           {step.kind === 'continue' ? (
             <Card tone="danger" style={styles.randomTie}>
               <AppText variant="bodyStrong" align="center">
-                {t('elim.stillHiding', {
-                  hidden:
-                    state.config.mode === 'undercover'
-                      ? t('common.undercovers_other', { count: huntedRemaining(round).length })
-                      : t('common.imposters_other', { count: huntedRemaining(round).length }),
-                  votes: t('discussion.votesLeft_other', { count: eliminationsLeft(round) }),
-                })}
+                {state.config.mode === 'nightfall'
+                  ? t('night.stillHiding', {
+                      hidden: t('common.imposters_other', { count: huntedRemaining(round).length }),
+                    })
+                  : t('elim.stillHiding', {
+                      hidden:
+                        state.config.mode === 'undercover'
+                          ? t('common.undercovers_other', { count: huntedRemaining(round).length })
+                          : t('common.imposters_other', { count: huntedRemaining(round).length }),
+                      votes: t('discussion.votesLeft_other', { count: eliminationsLeft(round) }),
+                    })}
               </AppText>
             </Card>
           ) : null}

@@ -12,6 +12,7 @@ import http from 'node:http';
 import type { Socket } from 'node:net';
 
 import { BUILT_IN_CATEGORIES, WORD_BANK } from '../src/data/words';
+import { en } from '../src/localization/en';
 import type { WordSource } from '../src/game/types';
 import {
   type ClientCommand,
@@ -22,11 +23,16 @@ import { defaultCryptoProvider, generateRoomCode, RoomEngine } from '../src/onli
 
 const PORT = Number(process.env.PORT || 8787);
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
+const MAX_WS_FRAME = 64 * 1024;
+
+const categoryLabel = (id: string): string =>
+  (en as Record<string, string>)[`category.${id}`] ??
+  id.replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());
 
 const WORD_SOURCE: WordSource = {
   categories: BUILT_IN_CATEGORIES.map((c) => ({
     id: c.id,
-    name: c.id,
+    name: categoryLabel(c.id),
     custom: false,
     words: WORD_BANK[c.id] ?? [],
   })),
@@ -214,6 +220,26 @@ server.on('upgrade', (req, sock) => {
       sendWs(sock, { type: 'ERROR', code: result.code, message: result.message });
       return;
     }
+    if (result.kickedPlayerId) {
+      for (const [peer, peerId] of sockets.entries()) {
+        if (peerId === result.kickedPlayerId) {
+          sendWs(peer, { type: 'KICKED', reason: 'Removed by host.' });
+          // Send RFC 6455 close frame with code 4002 (Kicked).
+          const closeFrame = Buffer.from([0x88, 0x02, (4002 >> 8) & 0xff, 4002 & 0xff]);
+          try {
+            peer.write(closeFrame);
+          } catch {
+            // ignore
+          }
+          sockets.delete(peer);
+          try {
+            peer.end();
+          } catch {
+            // ignore
+          }
+        }
+      }
+    }
     if (result.chatMessage) {
       const recipients = new Set(engine.getChatRecipients(result.chatMessage.scope));
       for (const [peer, peerId] of sockets.entries()) {
@@ -224,6 +250,10 @@ server.on('upgrade', (req, sock) => {
   };
 
   sock.on('data', (chunk: Buffer) => {
+    if (buffer.length + chunk.length > MAX_WS_FRAME * 2) {
+      sock.destroy();
+      return;
+    }
     buffer = Buffer.concat([buffer, chunk]);
     while (buffer.length >= 2) {
       const opcode = buffer[0]! & 0x0f;
@@ -239,6 +269,10 @@ server.on('upgrade', (req, sock) => {
         len = Number(buffer.readBigUInt64BE(2));
         offset = 10;
       }
+      if (len > MAX_WS_FRAME || !Number.isFinite(len)) {
+        sock.destroy();
+        return;
+      }
       const frameLen = offset + (masked ? 4 : 0) + len;
       if (buffer.length < frameLen) return;
       const mask = masked ? buffer.subarray(offset, offset + 4) : null;
@@ -248,6 +282,13 @@ server.on('upgrade', (req, sock) => {
         for (let i = 0; i < payload.length; i++) payload[i] = payload[i]! ^ mask[i % 4]!;
       }
       buffer = buffer.subarray(frameLen);
+      if (opcode === 0x09) {
+        const pong = Buffer.alloc(2);
+        pong[0] = 0x8a;
+        pong[1] = 0;
+        sock.write(pong);
+        continue;
+      }
       if (opcode === 0x08) {
         sock.end();
         return;
@@ -267,6 +308,22 @@ server.on('upgrade', (req, sock) => {
   sock.on('close', onClose);
   sock.on('error', onClose);
 });
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [code, engine] of rooms.entries()) {
+    if (engine.isExpired(now)) {
+      const sockets = roomSockets.get(code);
+      if (sockets) {
+        for (const s of sockets.keys()) s.destroy();
+      }
+      rooms.delete(code);
+      roomSockets.delete(code);
+      continue;
+    }
+    if (engine.checkMaintenance(now)) broadcastRoom(code);
+  }
+}, 15_000).unref();
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`Imposter Party local online server listening on http://localhost:${PORT}`);

@@ -2,7 +2,7 @@
 
 > **Status:** Implemented in `src/game/engine/night.ts`, `src/game/engine/reducer.ts`, and `src/screens/game/NightPhase.tsx` (offline + online).
 
-Nightfall is a **word-free social deduction mode** for **5–15 players** (original IP; no copyrighted names, sounds, or assets from other games).
+Nightfall is a **word-based social deduction mode** for **5–15 players** (original IP; no copyrighted names, sounds, or assets from other games). Every non-imposter shares the round's secret word so Day 1 always has real clues — Imposters get no word (with optional **Imposter hint** showing the category name) and must blend in while hunting at night.
 
 ## Allowed Role Roster (Strictly 5 Roles)
 
@@ -17,10 +17,10 @@ Explicitly excluded from Nightfall: **Mr. White**, **Secret Agent** (also retire
 ## Recommended Player Counts
 
 - **5–6 players:** 1 Imposter, 1 Healer, optional Detective/Jester
-- **7–10 players:** up to 2 Imposters, 1 Healer, optional Detective/Jester
-- **11–15 players:** up to 3 Imposters, 1 Healer, optional Detective/Jester
+- **7–9 players:** up to 2 Imposters, 1 Healer, optional Detective/Jester
+- **10–15 players:** up to 3 Imposters, 1 Healer, optional Detective/Jester
 
-`maxImposters(n, roles) = max(0, min(3, floor((n - jester - 1) / 2)))`.
+`maxImposters(n, { mode: 'nightfall', roles })` caps Imposters at `1` (5–6p), `2` (7–9p), and `3` (10+p), further bounded by `floor((n - jester - 1) / 2)`, guaranteeing Night 1 cannot end instantly by parity.
 
 ## Independent Imposter Night Actions
 
@@ -50,7 +50,7 @@ All submitted night actions execute simultaneously:
 ## Day Phase & Victory Conditions
 
 After the Morning Report (if the game hasn't ended):
-- **Discussion → Secret Vote** (`picks = 1`, abstention optional, revote on tie, random tiebreak on tied revote). No final word guess (word-free mode).
+- **Discussion → Secret Vote** (`picks = 1`, abstention optional, revote on tie, random tiebreak on tied revote). No final word guess in Nightfall.
 - **Victory checks** (after every night resolution and every daytime elimination):
   1. **Daytime Jester vote-out** (`!e.night`) → `['jester', 'imposters']` (`jesterVotedOut`).
   2. **All Imposters eliminated** (`huntedAlive === 0`) → `['civilians']` (`allCaught`).

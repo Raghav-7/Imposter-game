@@ -38,29 +38,21 @@ export function createRoundSetup(
   const mode = MODES[config.mode];
   const nightfall = !!mode.hasNightPhase;
   const questions = mode.oddContent === 'question';
-  const pool = questions || nightfall ? null : resolveCategoryPool(config.categoryId, source, config);
+  const pool = questions ? null : resolveCategoryPool(config.categoryId, source, config);
   const altPossible = pool !== null && (pool.hasRelated || pool.words.length >= 2);
 
   const modifiers = mode.usesModifiers ? rollModifiers(rng, players.length, config, altPossible) : [];
 
-  let pickedSecret = { key: 'nightfall', word: '', categoryId: 'nightfall', categoryName: '' };
-  let pickedAlt: string | null = null;
-  let pickedChoices: string[] = [];
-
-  if (!nightfall) {
-    const picked = questions
-      ? pickQuestion(rng, recentKeys)
-      : pickWord(config, source, rng, {
-          needsAltWord:
-            mode.oddContent === 'related' || mode.oddContent === 'otherTopic' || modifiers.includes('twoWords'),
-          altFrom: mode.oddContent === 'otherTopic' ? 'otherTopic' : 'related',
-          recentKeys,
-        });
-    if (!picked.ok) return { ok: false, errors: [picked.error] };
-    pickedSecret = picked.value.secret;
-    pickedAlt = picked.value.altWord;
-    pickedChoices = picked.value.guessChoices;
-  }
+  const picked = questions
+    ? pickQuestion(rng, recentKeys)
+    : pickWord(config, source, rng, {
+        needsAltWord:
+          mode.oddContent === 'related' || mode.oddContent === 'otherTopic' || modifiers.includes('twoWords'),
+        altFrom: mode.oddContent === 'otherTopic' ? 'otherTopic' : 'related',
+        recentKeys,
+      });
+  if (!picked.ok) return { ok: false, errors: [picked.error] };
+  const { secret: pickedSecret, altWord: pickedAlt, guessChoices: pickedChoices } = picked.value;
 
   const roles = assignRoles(rng, players, config, modifiers);
   // In Nightfall, Detective investigates each night instead of receiving passive start-of-round intel.

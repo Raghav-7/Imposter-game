@@ -13,6 +13,7 @@ import { enabledTopicIds } from '../../game';
 import { useT } from '../../localization';
 import { useCustomCategories, useGameConfig } from '../../state/appData';
 import { buildBackup } from '../../state/backup';
+import { buildCsvTemplate } from '../../state/csvBackup';
 import { useWordSource } from '../../state/wordSource';
 import { RADIUS, SPACE, usePalette } from '../../theme';
 import { safeBack } from '../../utils/navigation';
@@ -32,6 +33,17 @@ export default function CategoriesScreen() {
       await Share.share({
         message: JSON.stringify(buildBackup({ players: false, settings: false })),
         title: t('categories.exportMessage'),
+      });
+    } catch {
+      toast(t('common.error.generic'));
+    }
+  };
+
+  const exportCsvTemplate = async () => {
+    try {
+      await Share.share({
+        message: buildCsvTemplate(custom),
+        title: t('categories.csvTemplateTitle'),
       });
     } catch {
       toast(t('common.error.generic'));
@@ -90,6 +102,7 @@ export default function CategoriesScreen() {
           size="md"
           style={styles.flex}
           onPress={() => setImporting(true)}
+          testID="categories-import"
         />
         <Button
           label={t('categories.export')}
@@ -99,8 +112,18 @@ export default function CategoriesScreen() {
           style={styles.flex}
           onPress={exportCategories}
           disabled={custom.length === 0}
+          testID="categories-export"
         />
       </View>
+      <Button
+        label={t('categories.csvTemplate')}
+        icon="grid-outline"
+        variant="secondary"
+        size="md"
+        onPress={exportCsvTemplate}
+        style={styles.csvBtn}
+        testID="categories-csv-template"
+      />
 
       {/* Which topics a game uses is chosen in one place: the topic picker. */}
       <SectionTitle hint={t('categories.subtitle')}>{t('categories.poolTitle')}</SectionTitle>
@@ -134,6 +157,7 @@ const styles = StyleSheet.create({
   emoji: { fontSize: 26, lineHeight: 32 },
   newBtn: { marginTop: SPACE.md },
   tools: { flexDirection: 'row', gap: SPACE.sm, marginTop: SPACE.sm },
+  csvBtn: { marginTop: SPACE.sm },
   builtIn: { paddingVertical: SPACE.xs, paddingHorizontal: SPACE.xs },
   flex: { flex: 1 },
 });

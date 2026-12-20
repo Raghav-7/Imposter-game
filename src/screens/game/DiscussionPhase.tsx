@@ -62,8 +62,21 @@ export function DiscussionPhase({ state, onPeek }: { state: GameState; onPeek?: 
           </AppText>
         </PopIn>
         <AppText variant="title" tone="muted" align="center">
-          {t('discussion.subtitle')}
+          {nightfall && round.night ? t('night.dayHeading', { cycle: round.night.cycle }) : t('discussion.subtitle')}
         </AppText>
+        {nightfall && round.night?.lastOutcome ? (
+          <Card tone={round.night.lastOutcome.eliminated.length > 0 ? 'danger' : 'primary'} style={styles.hunt}>
+            <AppText variant="bodyStrong" align="center">
+              {round.night.lastOutcome.eliminated.length === 0
+                ? t('night.nobodyEliminated')
+                : t('night.reportRecap', {
+                    names: round.night.lastOutcome.eliminated
+                      .map((id) => state.players.find((p) => p.id === id)?.name ?? '?')
+                      .join(', '),
+                  })}
+            </AppText>
+          </Card>
+        ) : null}
         {showHunt ? (
           <Card tone="danger" style={styles.hunt}>
             <AppText variant="bodyStrong" align="center">

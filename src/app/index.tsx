@@ -7,19 +7,14 @@ import { setMusicWanted } from '../audio/sound';
 import { AppText } from '../components/AppText';
 import { FadeIn, Pulse } from '../components/anim';
 import { Button } from '../components/Button';
-import { Card, ToggleRow } from '../components/controls';
+import { Card } from '../components/controls';
 import { choose, toast } from '../components/Overlay';
 import { Screen } from '../components/Screen';
 import { BUILT_IN_CATEGORIES, totalBuiltInWords } from '../data/words';
-import { QUICK_PLAY_CONFIG, QUICK_PLAY_PLAYER_COUNT } from '../game/engine/config';
-import { randomId } from '../game/engine/seed';
-import { validatePlayers } from '../game/engine/validation';
-import type { GameState, Player } from '../game/types';
+import type { GameState } from '../game/types';
 import { useT } from '../localization';
-import { configStore, rosterStore, updateGameConfig, useGameConfig } from '../state/appData';
-import { discardSavedGame, getGameState, loadSavedGame, resumeGame, startNewGame } from '../state/gameStore';
+import { discardSavedGame, getGameState, loadSavedGame, resumeGame } from '../state/gameStore';
 import { useSettings } from '../state/settings';
-import { useWordSource } from '../state/wordSource';
 import { RADIUS, SPACE, usePalette } from '../theme';
 import { useGuardedCallback } from '../utils/useGuardedCallback';
 
@@ -29,8 +24,6 @@ export default function HomeScreen() {
   const t = useT();
   const p = usePalette();
   const settings = useSettings();
-  const source = useWordSource();
-  const gameConfig = useGameConfig();
   const [saved, setSaved] = useState<GameState | null>(null);
   const checkedSave = useRef(false);
 
@@ -78,41 +71,6 @@ export default function HomeScreen() {
       }
     });
   }, [settings.onboardingDone, askResume, t]);
-
-  const quickPlay = useGuardedCallback(() => {
-    const roster = rosterStore.get();
-    const players: Player[] =
-      roster.length >= 3 && validatePlayers(roster).length === 0
-        ? roster
-        : Array.from({ length: QUICK_PLAY_PLAYER_COUNT }, (_, i) => ({
-            id: randomId('p_'),
-            name: t('players.defaultName', { index: i + 1 }),
-          }));
-    if (roster.length < 3) rosterStore.set(players);
-    // Quick Play keeps the group's play style, voting rules and topic switches.
-    const saved = configStore.get();
-    const res = startNewGame(
-      players,
-      {
-        ...QUICK_PLAY_CONFIG,
-        playStyle: saved.playStyle,
-        excludedCategories: saved.excludedCategories,
-        customInRandom: saved.customInRandom,
-        imposterHint: saved.imposterHint,
-        voting: saved.voting,
-        allowAbstain: saved.allowAbstain,
-        tieRule: saved.tieRule,
-        finalGuess: saved.finalGuess,
-        guessStyle: saved.guessStyle,
-      },
-      source,
-      { remember: false },
-    );
-    if (res.ok) {
-      setSaved(null);
-      router.push('/game');
-    } else toast(t('common.error.generic'));
-  }, 800);
 
   const go = useGuardedCallback(
     (path: '/setup/players' | '/online' | '/rules' | '/categories' | '/stats' | '/settings') => router.push(path),
@@ -203,14 +161,6 @@ export default function HomeScreen() {
           testID="home-play"
         />
         <Button
-          label={t('home.quickPlay')}
-          hint={t('home.quickPlayHint')}
-          variant="secondary"
-          icon="flash"
-          onPress={quickPlay}
-          testID="home-quick"
-        />
-        <Button
           label="Online Multiplayer"
           hint="Play across phones with room codes & chat"
           variant="secondary"
@@ -218,17 +168,6 @@ export default function HomeScreen() {
           onPress={() => go('/online')}
           testID="home-online"
         />
-        {/* Same switch as the setup screen's "Imposter hint", so both games follow it. */}
-        <Card style={styles.hintCard}>
-          <ToggleRow
-            icon="💡"
-            label={t('home.hintToggle')}
-            hint={gameConfig.imposterHint ? t('home.hintOn') : t('home.hintOff')}
-            value={gameConfig.imposterHint}
-            onChange={(v) => updateGameConfig({ imposterHint: v })}
-            testID="home-hint"
-          />
-        </Card>
       </FadeIn>
 
       <FadeIn delay={220} style={styles.grid}>
@@ -260,45 +199,44 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingTop: SPACE.md, gap: SPACE.md },
+  content: { paddingTop: SPACE.xl, gap: SPACE.lg },
   hero: { alignItems: 'center' },
   logoWrap: {
-    width: 108,
-    height: 108,
-    borderRadius: 32,
+    width: 124,
+    height: 124,
+    borderRadius: 36,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 4,
+    marginBottom: 8,
   },
-  logo: { width: 108, height: 108 },
-  logoSmall: { width: 84, height: 84 },
+  logo: { width: 124, height: 124 },
+  logoSmall: { width: 96, height: 96 },
   title: { marginTop: -6 },
   partyTag: {
     marginTop: 2,
     paddingHorizontal: 14,
-    paddingVertical: 3,
+    paddingVertical: 4,
     borderRadius: RADIUS.pill,
     transform: [{ rotate: '-3deg' }],
   },
   partyText: { color: '#FFFFFF', letterSpacing: 6 },
-  tagline: { marginTop: SPACE.xs },
-  actions: { gap: SPACE.sm },
-  hintCard: { paddingVertical: 2 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm },
+  tagline: { marginTop: SPACE.sm },
+  actions: { gap: SPACE.md },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.md },
   tile: {
     flexBasis: '46%',
     flexGrow: 1,
-    minHeight: 68,
+    minHeight: 74,
     borderRadius: RADIUS.lg,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
-    padding: SPACE.sm + 2,
+    gap: 6,
+    padding: SPACE.md,
   },
   resume: { gap: SPACE.sm },
   resumeRow: { flexDirection: 'row', gap: SPACE.sm, marginTop: SPACE.xs },
   flex: { flex: 1 },
-  footer: { marginTop: 'auto', paddingTop: SPACE.sm },
+  footer: { marginTop: 'auto', paddingTop: SPACE.md },
 });

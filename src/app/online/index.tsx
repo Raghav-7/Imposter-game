@@ -37,19 +37,16 @@ export default function OnlineEntryScreen() {
   }, [online.view]);
 
   const create = async () => {
-    if (await createOnlineRoom(name, serverUrl)) router.push('/online/lobby');
+    await createOnlineRoom(name, serverUrl);
   };
 
   const join = async () => {
-    if (await joinOnlineRoom(code, name, serverUrl)) router.push('/online/lobby');
+    await joinOnlineRoom(code, name, serverUrl);
   };
 
   const reconnect = async () => {
     const s = await loadSavedOnlineSession();
-    if (s) {
-      resumeOnlineSession(s);
-      router.push('/online/lobby');
-    }
+    if (s) resumeOnlineSession(s);
   };
 
   return (
@@ -115,7 +112,9 @@ export default function OnlineEntryScreen() {
         testID="online-join"
       />
 
-      <SectionTitle hint="Use your deployed Cloudflare Worker URL or local dev server">Server URL</SectionTitle>
+      <SectionTitle hint="Paste your deployed https:// Cloudflare Worker URL (required on release builds)">
+        Server URL
+      </SectionTitle>
       <TextInput
         value={serverUrl}
         onChangeText={setServerUrl}

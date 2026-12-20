@@ -70,7 +70,7 @@ export function lastBatch(round: RoundState): Elimination[] {
 
 /** How many players the next vote may put out: one place per hidden player still at large. */
 export function maxVoteOut(round: RoundState): number {
-  if (round.setup.word.categoryId === 'nightfall') return 1;
+  if (round.night !== null || round.setup.word.categoryId === 'nightfall') return 1;
   return Math.max(1, Math.min(huntedRemaining(round).length, eliminationsLeft(round), round.alive.length - 1));
 }
 

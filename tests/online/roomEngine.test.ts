@@ -214,4 +214,88 @@ describe('online room security & zero-leak projections', () => {
     expect(r2).toEqual({ ok: true, broadcast: false });
     expect(room.projectClientView(host)!.members.find((m) => m.id === ids[1])!.ready).toBe(true);
   });
+
+  it('scopes actionId per player, serializes cleanly across DO hibernation, and unblocks vote on leave', () => {
+    const { room, host, ids } = makeRoom(5, 'classic', 15);
+    expect(room.handleCommand(host, { type: 'SEND_CHAT', scope: 'lobby', text: 'Lobby hi', actionId: 'same' }).ok).toBe(
+      true,
+    );
+    // Different player using the SAME actionId must NOT be dropped!
+    const otherChat = room.handleCommand(ids[1]!, {
+      type: 'SEND_CHAT',
+      scope: 'lobby',
+      text: 'Peer hi',
+      actionId: 'same',
+    });
+    expect(otherChat.ok && otherChat.chatMessage?.text).toBe('Peer hi');
+
+    expect(room.handleCommand(host, { type: 'START_GAME' }).ok).toBe(true);
+    // Closed lobby chat must not leak into in-game chat badge count.
+    expect(room.projectClientView(host)!.chat.some((m) => m.scope === 'lobby')).toBe(false);
+
+    // Simulate Durable Object hibernation serialize -> rehydrate.
+    const restored = RoomEngine.fromSerialized(room.serialize(), builtInSource());
+    expect(restored.projectClientView(host)!.roomCode).toBe(room.roomCode);
+
+    // 4 vote, then 5th player leaves mid-vote -> auto-resolves without deadlock!
+    expect(restored.handleCommand(host, { type: 'START_DISCUSSION' }).ok).toBe(true);
+    expect(restored.handleCommand(host, { type: 'START_VOTING', picks: 1 }).ok).toBe(true);
+    for (let i = 0; i < 4; i++) {
+      const voter = ids[i]!;
+      const target = ids[i === 0 ? 1 : 0]!;
+      expect(restored.handleCommand(voter, { type: 'CAST_VOTE', targetIds: [target] }).ok).toBe(true);
+    }
+    expect(restored.handleCommand(ids[4]!, { type: 'LEAVE_ROOM' }).ok).toBe(true);
+    expect(restored.projectClientView(host)!.phase).toBe('VOTE_RESULT');
+  });
+
+  it('exposes Chaos modifiers and supports SCOREBOARD -> NEXT_ROUND online', () => {
+    const { room, host, ids } = makeRoom(5, 'chaos', 21, { imposterCount: 1, finalGuess: false });
+    expect(room.handleCommand(host, { type: 'START_GAME' }).ok).toBe(true);
+    expect(room.projectClientView(host)!.modifiers.length).toBeGreaterThanOrEqual(1);
+
+    expect(room.handleCommand(host, { type: 'START_DISCUSSION' }).ok).toBe(true);
+    expect(room.handleCommand(host, { type: 'START_VOTING', picks: 1 }).ok).toBe(true);
+    const imp = ids.find((id) => room.projectClientView(id)!.self.role === 'imposter')!;
+    const decoy = ids.find((id) => id !== imp)!;
+    for (const v of ids) {
+      const target = v === imp ? decoy : imp;
+      expect(room.handleCommand(v, { type: 'CAST_VOTE', targetIds: [target] }).ok).toBe(true);
+    }
+    expect(room.handleCommand(host, { type: 'CONFIRM_ELIMINATION' }).ok).toBe(true);
+    expect(room.handleCommand(host, { type: 'FINISH_ROUND' }).ok).toBe(true);
+    expect(room.handleCommand(host, { type: 'SHOW_SCOREBOARD' }).ok).toBe(true);
+    expect(room.handleCommand(host, { type: 'NEXT_ROUND' }).ok).toBe(true);
+    expect(room.projectClientView(host)!.roundNumber).toBe(2);
+  });
+
+  it('forces full phone voting online even if host patches playStyle simple / voting false', () => {
+    const { room, host } = makeRoom(4, 'classic', 40);
+    expect(
+      room.handleCommand(host, {
+        type: 'UPDATE_CONFIG',
+        patch: { playStyle: 'simple', voting: false },
+      }).ok,
+    ).toBe(true);
+    const cfg = room.projectClientView(host)!.config;
+    expect(cfg.playStyle).toBe('full');
+    expect(cfg.voting).toBe(true);
+  });
+
+  it('always deals a secret word in Nightfall online and respects imposterHint', () => {
+    const on = makeRoom(7, 'nightfall', 31, { imposterCount: 1, imposterHint: true });
+    expect(on.room.handleCommand(on.host, { type: 'START_GAME' }).ok).toBe(true);
+    const imp = on.ids.find((id) => on.room.projectClientView(id)!.self.role === 'imposter')!;
+    const civ = on.ids.find((id) => on.room.projectClientView(id)!.self.role !== 'imposter')!;
+    expect(on.room.projectClientView(imp)!.self.secret!.word).toBeNull();
+    expect(on.room.projectClientView(imp)!.self.secret!.categoryHint).toBeTruthy();
+    expect(on.room.projectClientView(civ)!.self.secret!.word!.length).toBeGreaterThan(0);
+
+    const off = makeRoom(7, 'nightfall', 32, { imposterCount: 1, imposterHint: false });
+    expect(off.room.handleCommand(off.host, { type: 'START_GAME' }).ok).toBe(true);
+    const impOff = off.ids.find((id) => off.room.projectClientView(id)!.self.role === 'imposter')!;
+    const civOff = off.ids.find((id) => off.room.projectClientView(id)!.self.role !== 'imposter')!;
+    expect(off.room.projectClientView(impOff)!.self.secret!.categoryHint).toBeNull();
+    expect(off.room.projectClientView(civOff)!.self.secret!.word!.length).toBeGreaterThan(0);
+  });
 });

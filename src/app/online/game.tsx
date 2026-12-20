@@ -7,14 +7,18 @@ import { AppText } from '../../components/AppText';
 import { Button } from '../../components/Button';
 import { ChatSheet } from '../../components/ChatSheet';
 import { Card, Divider, Pill, SectionTitle } from '../../components/controls';
+import { confirm } from '../../components/Overlay';
 import { Screen } from '../../components/Screen';
+import { MODIFIERS } from '../../game/modes';
 import { ROLES } from '../../game/roles';
 import type { NightAction } from '../../game/types';
+import { useT } from '../../localization';
 import { leaveOnlineRoom, sendOnlineCommand, useOnlineState } from '../../online/client';
 import { RoleCard } from '../../screens/game/RoleCard';
 import { RADIUS, SPACE, TOUCH, usePalette } from '../../theme';
 
 export default function OnlineGameScreen() {
+  const t = useT();
   const p = usePalette();
   const online = useOnlineState();
   const view = online.view;
@@ -46,8 +50,10 @@ export default function OnlineGameScreen() {
   }
 
   const nameOf = (id: string) => view.members.find((m) => m.id === id)?.name ?? '?';
+  const roleLabel = (role: keyof typeof ROLES) => t(`role.${role}`);
   const isHost = view.self.isHost;
   const nightfall = view.mode === 'nightfall';
+  const visibleChatCount = view.chat.filter((m) => !online.mutedLocal.includes(m.senderId)).length;
 
   const toggleTarget = (id: string, max: number) => {
     const next =
@@ -79,6 +85,28 @@ export default function OnlineGameScreen() {
     sendOnlineCommand({ type: 'SUBMIT_NIGHT_ACTION', action });
   };
 
+  const askLobby = async () => {
+    const ok = await confirm({
+      title: 'Return to lobby?',
+      body: 'This will end the current round for everyone in the room.',
+      confirmLabel: 'Return to lobby',
+      cancelLabel: 'Stay',
+      destructive: true,
+    });
+    if (ok) sendOnlineCommand({ type: 'RETURN_TO_LOBBY' });
+  };
+
+  const isActionNightRole =
+    view.self.role === 'imposter' || view.self.role === 'healer' || view.self.role === 'detective';
+  const nightPrompt =
+    view.self.role === 'imposter'
+      ? 'Choose who to eliminate tonight'
+      : view.self.role === 'healer'
+        ? 'Choose who to protect tonight'
+        : view.self.role === 'detective'
+          ? 'Choose who to investigate tonight'
+          : 'No special action tonight';
+
   return (
     <Screen
       title={`Room ${view.roomCode} · R${view.roundNumber}`}
@@ -89,7 +117,7 @@ export default function OnlineGameScreen() {
       footer={
         <View style={styles.footerRow}>
           <Button
-            label={view.self.alive ? `Chat (${view.chat.length})` : 'Ghost Chat'}
+            label={view.self.alive ? `Chat (${visibleChatCount})` : `Ghost Chat (${visibleChatCount})`}
             icon="chatbubbles"
             variant="secondary"
             size="md"
@@ -97,14 +125,7 @@ export default function OnlineGameScreen() {
             onPress={() => setChatOpen(true)}
             testID="online-chat-open"
           />
-          {isHost ? (
-            <Button
-              label="Lobby"
-              variant="ghost"
-              size="md"
-              onPress={() => sendOnlineCommand({ type: 'RETURN_TO_LOBBY' })}
-            />
-          ) : null}
+          {isHost ? <Button label="Lobby" variant="ghost" size="md" onPress={() => void askLobby()} /> : null}
         </View>
       }
     >
@@ -129,9 +150,32 @@ export default function OnlineGameScreen() {
         </Card>
       ) : null}
 
+      {view.modifiers.length > 0 && view.phase !== 'ROUND_RESULT' && view.phase !== 'SCOREBOARD' ? (
+        <Card tone="primary" style={styles.banner}>
+          <AppText variant="label" tone="muted" align="center">
+            CHAOS TWISTS
+          </AppText>
+          {view.modifiers.map((id) => (
+            <AppText key={id} variant="bodyStrong" align="center" testID={`online-modifier-${id}`}>
+              {MODIFIERS[id].emoji} {t(`twist.${id}`)}
+            </AppText>
+          ))}
+        </Card>
+      ) : null}
+
       {view.phase === 'REVEAL_COMPLETE' ? (
         <View style={styles.block}>
           {view.self.secret ? <RoleCard view={view.self.secret} /> : null}
+          {!nightfall && view.clueOrder.length > 0 ? (
+            <Card style={styles.listCard}>
+              <AppText variant="label" tone="muted" align="center">
+                {`CLUE ORDER · ${view.direction.toUpperCase()}`}
+              </AppText>
+              <AppText variant="bodyStrong" align="center">
+                {view.clueOrder.map(nameOf).join(' → ')}
+              </AppText>
+            </Card>
+          ) : null}
           {isHost ? (
             nightfall ? (
               <Button
@@ -182,7 +226,7 @@ export default function OnlineGameScreen() {
               </AppText>
               {view.self.detectiveResults.map((r, i) => (
                 <AppText key={`${r.targetId}-${i}`} variant="bodyStrong">
-                  {nameOf(r.targetId)} — {r.isImposter ? 'Imposter!' : 'Not an Imposter'}
+                  {`${nameOf(r.targetId)} — ${r.isImposter ? 'Imposter!' : 'Not an Imposter'}`}
                 </AppText>
               ))}
             </Card>
@@ -197,8 +241,11 @@ export default function OnlineGameScreen() {
                 Night action locked. Waiting for others…
               </AppText>
             </Card>
-          ) : view.self.eligibleTargets.length > 0 ? (
+          ) : isActionNightRole && view.self.eligibleTargets.length > 0 ? (
             <>
+              <AppText variant="bodyStrong" align="center">
+                {nightPrompt}
+              </AppText>
               {view.self.eligibleTargets.map((id) => {
                 const on = selected.includes(id);
                 return (
@@ -209,7 +256,7 @@ export default function OnlineGameScreen() {
                       styles.target,
                       { backgroundColor: on ? p.dangerSoft : p.surface, borderColor: on ? p.danger : p.border },
                     ]}
-                    testID={`online-night-target-${nameOf(id)}`}
+                    testID={`online-night-target-${id}`}
                   >
                     <Ionicons
                       name={on ? 'radio-button-on' : 'radio-button-off'}
@@ -229,7 +276,11 @@ export default function OnlineGameScreen() {
               />
             </>
           ) : (
-            <Button label="Stay Alert & Lock In" onPress={submitNight} testID="online-night-watch" />
+            <Button
+              label="Stay Alert & Lock In"
+              onPress={() => sendOnlineCommand({ type: 'SUBMIT_NIGHT_ACTION', action: { kind: 'watch' } })}
+              testID="online-night-watch"
+            />
           )}
         </View>
       ) : null}
@@ -237,7 +288,7 @@ export default function OnlineGameScreen() {
       {view.phase === 'NIGHT_REPORT' && view.nightStatus.lastOutcome ? (
         <View style={styles.block}>
           <AppText variant="display" align="center">
-            Morning Report · Night {view.nightStatus.lastOutcome.cycle}
+            {`Morning Report · Night ${view.nightStatus.lastOutcome.cycle}`}
           </AppText>
           {view.nightStatus.lastOutcome.reports.length === 0 ? (
             <Card tone="primary">
@@ -249,24 +300,26 @@ export default function OnlineGameScreen() {
             view.nightStatus.lastOutcome.reports.map((r) => (
               <Card key={r.playerId} tone="danger">
                 <AppText variant="heading">
-                  {ROLES[r.role].emoji} {nameOf(r.playerId)} — {r.role}
+                  {`${ROLES[r.role].emoji} ${nameOf(r.playerId)} — ${roleLabel(r.role)}`}
                 </AppText>
               </Card>
             ))
           )}
           {isHost ? (
-            <>
+            view.nextStep === 'result' ? (
+              <Button
+                label="See Results"
+                icon="trophy"
+                onPress={() => sendOnlineCommand({ type: 'FINISH_ROUND' })}
+                testID="online-morning-results"
+              />
+            ) : (
               <Button
                 label="Start Discussion"
                 onPress={() => sendOnlineCommand({ type: 'ACK_NIGHT_REPORT' })}
                 testID="online-morning-discuss"
               />
-              <Button
-                label="See Results (if ended)"
-                variant="secondary"
-                onPress={() => sendOnlineCommand({ type: 'FINISH_ROUND' })}
-              />
-            </>
+            )
           ) : null}
         </View>
       ) : null}
@@ -276,6 +329,11 @@ export default function OnlineGameScreen() {
           <AppText variant="display" align="center">
             DISCUSS
           </AppText>
+          {!nightfall && view.clueOrder.length > 0 ? (
+            <AppText variant="caption" tone="muted" align="center">
+              {`Clue order (${view.direction}): ${view.clueOrder.map(nameOf).join(' → ')}`}
+            </AppText>
+          ) : null}
           <AppText variant="body" tone="muted" align="center">
             Talk in Chat! When ready, the host starts the simultaneous secret vote.
           </AppText>
@@ -318,7 +376,7 @@ export default function OnlineGameScreen() {
                       styles.target,
                       { backgroundColor: on ? p.dangerSoft : p.surface, borderColor: on ? p.danger : p.border },
                     ]}
-                    testID={`online-vote-target-${nameOf(id)}`}
+                    testID={`online-vote-target-${id}`}
                   >
                     <Ionicons
                       name={on ? 'radio-button-on' : 'radio-button-off'}
@@ -350,6 +408,13 @@ export default function OnlineGameScreen() {
 
       {view.phase === 'VOTE_RESULT' && view.voteStatus.lastVote ? (
         <View style={styles.block}>
+          {view.voteStatus.lastVote.tieBrokenRandomly ? (
+            <Card tone="warning" style={styles.banner}>
+              <AppText variant="caption" align="center">
+                Revote tied — broken randomly among tied players.
+              </AppText>
+            </Card>
+          ) : null}
           <AppText variant="display" align="center">
             {view.voteStatus.lastVote.needsRevote
               ? "It's a Tie!"
@@ -357,6 +422,11 @@ export default function OnlineGameScreen() {
                 ? 'Nobody is Out'
                 : `${view.voteStatus.lastVote.eliminated.map(nameOf).join(' & ')} voted out!`}
           </AppText>
+          {view.voteStatus.lastVote.alreadyOut.length > 0 ? (
+            <AppText variant="caption" tone="muted" align="center">
+              {`Already out: ${view.voteStatus.lastVote.alreadyOut.map(nameOf).join(', ')}`}
+            </AppText>
+          ) : null}
           <Card style={styles.listCard}>
             {Object.entries(view.voteStatus.lastVote.tally.counts).map(([id, count], i) => (
               <React.Fragment key={id}>
@@ -370,18 +440,22 @@ export default function OnlineGameScreen() {
               </React.Fragment>
             ))}
           </Card>
+          <AppText variant="caption" tone="muted" align="center">
+            {`${view.voteStatus.lastVote.tally.abstained} abstained`}
+          </AppText>
           {isHost ? (
             view.voteStatus.lastVote.needsRevote ? (
               <Button label="Start Revote" onPress={() => sendOnlineCommand({ type: 'START_REVOTE' })} />
             ) : view.voteStatus.lastVote.nobodyOut ? (
-              <>
-                <Button label="Continue" onPress={() => sendOnlineCommand({ type: 'CONTINUE_HUNT' })} />
+              view.nextStep === 'result' ? (
                 <Button
                   label="See Results"
                   variant="secondary"
                   onPress={() => sendOnlineCommand({ type: 'FINISH_ROUND' })}
                 />
-              </>
+              ) : (
+                <Button label="Continue" onPress={() => sendOnlineCommand({ type: 'CONTINUE_HUNT' })} />
+              )
             ) : (
               <Button
                 label="Reveal Role"
@@ -399,28 +473,34 @@ export default function OnlineGameScreen() {
           <AppText variant="title" align="center">
             Elimination Revealed
           </AppText>
-          {view.eliminations.slice(-1).map((e) => (
+          {view.eliminations.slice(-Math.max(1, view.lastBatchCount)).map((e) => (
             <Card key={e.playerId} tone="danger">
               <AppText variant="display" align="center">
-                {ROLES[e.role].emoji} {nameOf(e.playerId)} — {e.role}
+                {`${ROLES[e.role].emoji} ${nameOf(e.playerId)} — ${roleLabel(e.role)}`}
               </AppText>
             </Card>
           ))}
           {isHost ? (
-            <>
-              {!nightfall ? (
-                <Button label="Final Guess" onPress={() => sendOnlineCommand({ type: 'START_GUESS' })} />
-              ) : null}
+            view.nextStep === 'guess' ? (
+              <Button
+                label={`Final Guess (${nameOf(view.nextGuesserId ?? '')})`}
+                onPress={() => sendOnlineCommand({ type: 'START_GUESS' })}
+                testID="online-start-guess"
+              />
+            ) : view.nextStep === 'result' ? (
+              <Button
+                label="See Results"
+                icon="trophy"
+                onPress={() => sendOnlineCommand({ type: 'FINISH_ROUND' })}
+                testID="online-elim-results"
+              />
+            ) : (
               <Button
                 label={nightfall ? 'Next Night' : 'Continue Hunt'}
                 onPress={() => sendOnlineCommand({ type: 'CONTINUE_HUNT' })}
+                testID="online-continue-hunt"
               />
-              <Button
-                label="See Results"
-                variant="secondary"
-                onPress={() => sendOnlineCommand({ type: 'FINISH_ROUND' })}
-              />
-            </>
+            )
           ) : null}
         </View>
       ) : null}
@@ -428,10 +508,10 @@ export default function OnlineGameScreen() {
       {view.phase === 'IMPOSTER_GUESS' ? (
         <View style={styles.block}>
           <AppText variant="title" align="center">
-            Final Guess — {nameOf(view.guessStatus.pendingGuesserId ?? '')}
+            {`Final Guess — ${nameOf(view.guessStatus.pendingGuesserId ?? '')}`}
           </AppText>
           {view.guessStatus.pendingGuesserId === view.self.playerId && !view.guessStatus.lastGuess ? (
-            view.guessStatus.choices.length > 0 ? (
+            view.guessStatus.guessStyle === 'choice' && view.guessStatus.choices.length > 0 ? (
               view.guessStatus.choices.map((c) => (
                 <Button
                   key={c}
@@ -452,25 +532,51 @@ export default function OnlineGameScreen() {
                 <Button
                   label="Submit Guess"
                   disabled={!guessText.trim()}
-                  onPress={() => sendOnlineCommand({ type: 'SUBMIT_GUESS', guess: guessText.trim() })}
+                  onPress={() => {
+                    if (sendOnlineCommand({ type: 'SUBMIT_GUESS', guess: guessText.trim() })) setGuessText('');
+                  }}
                 />
               </>
             )
+          ) : !view.guessStatus.lastGuess ? (
+            <AppText variant="body" tone="muted" align="center">
+              {`Waiting for ${nameOf(view.guessStatus.pendingGuesserId ?? '')} to guess…`}
+            </AppText>
           ) : null}
           {view.guessStatus.lastGuess ? (
             <Card tone="primary">
               <AppText variant="title" align="center">
-                {view.guessStatus.lastGuess.correct ? 'Correct!' : 'Wrong!'} ({view.guessStatus.lastGuess.guess})
+                {`${view.guessStatus.lastGuess.correct ? 'Correct!' : 'Wrong!'} (${view.guessStatus.lastGuess.guess})`}
               </AppText>
             </Card>
           ) : null}
           {isHost && view.guessStatus.lastGuess ? (
-            <Button label="See Results" onPress={() => sendOnlineCommand({ type: 'FINISH_ROUND' })} />
+            <>
+              {!view.guessStatus.lastGuess.correct && view.guessStatus.guessStyle === 'type' ? (
+                <Button
+                  label="Close Enough — Accept Guess"
+                  variant="secondary"
+                  onPress={() =>
+                    sendOnlineCommand({ type: 'ACCEPT_GUESS', playerId: view.guessStatus.lastGuess!.playerId })
+                  }
+                />
+              ) : null}
+              {view.nextStep === 'continue' ? (
+                <Button label="Continue Hunt" onPress={() => sendOnlineCommand({ type: 'CONTINUE_HUNT' })} />
+              ) : view.nextStep === 'guess' ? (
+                <Button
+                  label={`Next Guess (${nameOf(view.nextGuesserId ?? '')})`}
+                  onPress={() => sendOnlineCommand({ type: 'START_GUESS' })}
+                />
+              ) : (
+                <Button label="See Results" onPress={() => sendOnlineCommand({ type: 'FINISH_ROUND' })} />
+              )}
+            </>
           ) : null}
         </View>
       ) : null}
 
-      {view.result ? (
+      {view.phase === 'ROUND_RESULT' && view.result ? (
         <View style={styles.block}>
           <AppText
             variant="hero"
@@ -483,30 +589,78 @@ export default function OnlineGameScreen() {
                 ? 'CIVILIANS WIN!'
                 : 'IMPOSTERS WIN!'}
           </AppText>
+          <AppText variant="body" tone="muted" align="center">
+            {t(`win.reason.${view.result.reason}`)}
+          </AppText>
           {view.result.word ? (
             <Card tone="primary">
               <AppText variant="label" tone="muted" align="center">
-                SECRET WORD
+                {view.mode === 'questions' ? 'SECRET QUESTION' : 'SECRET WORD'}
               </AppText>
               <AppText variant="display" align="center">
                 {view.result.word}
               </AppText>
+              {view.result.categoryName ? (
+                <AppText variant="caption" tone="muted" align="center">
+                  {view.result.categoryName}
+                </AppText>
+              ) : null}
+              {view.result.altWord ? (
+                <AppText variant="caption" tone="muted" align="center">
+                  {`Odd one out had: ${view.result.altWord}`}
+                </AppText>
+              ) : null}
             </Card>
           ) : null}
           <Card style={styles.listCard}>
-            {Object.entries(view.result.roles).map(([id, role], i) => (
-              <React.Fragment key={id}>
-                {i > 0 ? <Divider /> : null}
-                <View style={styles.row}>
-                  <AppText variant="bodyStrong" style={styles.flex}>
-                    {ROLES[role].emoji} {nameOf(id)}
-                  </AppText>
-                  <AppText variant="caption" tone="muted">
-                    {role}
-                  </AppText>
-                </View>
-              </React.Fragment>
-            ))}
+            {Object.entries(view.result.roles).map(([id, role], i) => {
+              const delta = view.result!.scoreDeltas[id] ?? 0;
+              return (
+                <React.Fragment key={id}>
+                  {i > 0 ? <Divider /> : null}
+                  <View style={styles.row}>
+                    <AppText variant="bodyStrong" style={styles.flex}>
+                      {`${ROLES[role].emoji} ${nameOf(id)}`}
+                    </AppText>
+                    <AppText variant="caption" tone="muted">
+                      {roleLabel(role)}
+                    </AppText>
+                    {delta > 0 ? <Pill label={`+${delta}`} tone="success" /> : null}
+                  </View>
+                </React.Fragment>
+              );
+            })}
+          </Card>
+          {isHost ? (
+            <Button
+              label="Scoreboard"
+              icon="stats-chart"
+              onPress={() => sendOnlineCommand({ type: 'SHOW_SCOREBOARD' })}
+              testID="online-show-scoreboard"
+            />
+          ) : null}
+        </View>
+      ) : null}
+
+      {view.phase === 'SCOREBOARD' ? (
+        <View style={styles.block}>
+          <AppText variant="display" align="center">
+            {`Scoreboard · After R${view.roundNumber}`}
+          </AppText>
+          <Card style={styles.listCard}>
+            {[...view.members]
+              .sort((a, b) => (view.scores[b.id] ?? 0) - (view.scores[a.id] ?? 0))
+              .map((m, i) => (
+                <React.Fragment key={m.id}>
+                  {i > 0 ? <Divider /> : null}
+                  <View style={styles.row}>
+                    <AppText variant="bodyStrong" style={styles.flex}>
+                      {`${i + 1}. ${m.name}`}
+                    </AppText>
+                    <Pill label={`${view.scores[m.id] ?? 0} pts`} tone="primary" />
+                  </View>
+                </React.Fragment>
+              ))}
           </Card>
           {isHost ? (
             <Button

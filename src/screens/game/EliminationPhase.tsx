@@ -170,16 +170,19 @@ function StepNotes({ state, step }: { state: GameState; step: NextStep }) {
   }
   if (step.kind !== 'continue') return null;
   const hiddenCount = huntedRemaining(round).length;
+  const nightfall = state.config.mode === 'nightfall';
   return (
     <Card tone="danger" style={styles.hunt}>
       <AppText variant="bodyStrong" align="center">
-        {t('elim.stillHiding', {
-          hidden:
-            state.config.mode === 'undercover'
-              ? t('common.undercovers_other', { count: hiddenCount })
-              : t('common.imposters_other', { count: hiddenCount }),
-          votes: t('discussion.votesLeft_other', { count: eliminationsLeft(round) }),
-        })}
+        {nightfall
+          ? t('night.stillHiding', { hidden: t('common.imposters_other', { count: hiddenCount }) })
+          : t('elim.stillHiding', {
+              hidden:
+                state.config.mode === 'undercover'
+                  ? t('common.undercovers_other', { count: hiddenCount })
+                  : t('common.imposters_other', { count: hiddenCount }),
+              votes: t('discussion.votesLeft_other', { count: eliminationsLeft(round) }),
+            })}
       </AppText>
     </Card>
   );

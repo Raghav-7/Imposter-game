@@ -4,6 +4,7 @@ import { normalizeKey } from '../game/engine/text';
 import {
   cleanWordList,
   customCategoriesStore,
+  MAX_CUSTOM_CATEGORIES,
   rosterStore,
   sanitizeCustomCategories,
   sanitizeRoster,
@@ -78,7 +79,7 @@ export function applyBackup(backup: Backup, opts: { players: boolean; settings: 
       if (existing >= 0) {
         const cur = next[existing]!;
         next[existing] = { ...cur, words: cleanWordList([...cur.words, ...c.words]), updatedAt: Date.now() };
-      } else {
+      } else if (next.length < MAX_CUSTOM_CATEGORIES) {
         next.push({
           id: `custom:${randomId()}`,
           name: uniqueCategoryName(c.name, next),
@@ -86,6 +87,8 @@ export function applyBackup(backup: Backup, opts: { players: boolean; settings: 
           words: cleanWordList(c.words),
           updatedAt: Date.now(),
         });
+      } else {
+        continue;
       }
       categoriesTouched++;
     }

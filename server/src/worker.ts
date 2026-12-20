@@ -6,22 +6,30 @@
  * Deploy only when explicitly authorized via `npx wrangler deploy`.
  */
 import { BUILT_IN_CATEGORIES, WORD_BANK } from '../../src/data/words';
+import { en } from '../../src/localization/en';
 import type { WordSource } from '../../src/game/types';
 import {
   type ClientCommand,
+  HOST_DISCONNECT_GRACE_MS,
   isValidRoomCode,
   type ServerMessage,
 } from '../../src/online/protocol';
-import { defaultCryptoProvider, generateRoomCode, RoomEngine } from '../../src/online/roomEngine';
+import { defaultCryptoProvider, generateRoomCode, RoomEngine, type SerializedRoom } from '../../src/online/roomEngine';
 
 interface Env {
   GAME_ROOMS: DurableObjectNamespace;
 }
 
+const ROOM_STORAGE_KEY = 'room_snapshot';
+
+const categoryLabel = (id: string): string =>
+  (en as Record<string, string>)[`category.${id}`] ??
+  id.replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());
+
 const WORD_SOURCE: WordSource = {
   categories: BUILT_IN_CATEGORIES.map((c) => ({
     id: c.id,
-    name: c.id,
+    name: categoryLabel(c.id),
     custom: false,
     words: WORD_BANK[c.id] ?? [],
   })),
@@ -86,16 +94,39 @@ export default {
 
 export class GameRoomDO {
   private engine: RoomEngine | null = null;
-  private socketPlayer = new WeakMap<WebSocket, string>();
   private state: DurableObjectState;
 
   constructor(state: DurableObjectState) {
     this.state = state;
+    // Restore persisted room snapshot after hibernation wake-up.
+    this.state.blockConcurrencyWhile(async () => {
+      const saved = await this.state.storage.get<SerializedRoom>(ROOM_STORAGE_KEY);
+      if (saved) {
+        this.engine = RoomEngine.fromSerialized(saved, WORD_SOURCE, defaultCryptoProvider());
+      }
+    });
+  }
+
+  private async persist(engine: RoomEngine) {
+    const snap = engine.serialize();
+    await this.state.storage.put(ROOM_STORAGE_KEY, snap);
+    // Only schedule a short alarm when the host is disconnected; otherwise wake at room expiry.
+    const host = snap.members.find((m) => m.id === snap.hostId);
+    const nextAlarm =
+      host && !host.connected && host.disconnectedAt !== null
+        ? Math.min(snap.expiresAt, host.disconnectedAt + HOST_DISCONNECT_GRACE_MS + 1_000)
+        : snap.expiresAt;
+    await this.state.storage.setAlarm(nextAlarm);
   }
 
   private getEngine(code: string): RoomEngine {
     if (!this.engine) this.engine = new RoomEngine(code, WORD_SOURCE, defaultCryptoProvider());
     return this.engine;
+  }
+
+  private getPlayerId(ws: WebSocket): string | null {
+    const att = ws.deserializeAttachment() as { playerId?: string } | null;
+    return typeof att?.playerId === 'string' ? att.playerId : null;
   }
 
   private send(ws: WebSocket, msg: ServerMessage) {
@@ -108,11 +139,31 @@ export class GameRoomDO {
 
   private broadcastViews(engine: RoomEngine) {
     for (const ws of this.state.getWebSockets()) {
-      const playerId = this.socketPlayer.get(ws);
+      const playerId = this.getPlayerId(ws);
       if (!playerId) continue;
       const view = engine.projectClientView(playerId);
       if (view) this.send(ws, { type: 'STATE', view });
     }
+  }
+
+  async alarm() {
+    if (!this.engine) return;
+    if (this.engine.isExpired()) {
+      for (const ws of this.state.getWebSockets()) {
+        try {
+          ws.close(1000, 'Room expired');
+        } catch {
+          // ignore
+        }
+      }
+      await this.state.storage.deleteAll();
+      this.engine = null;
+      return;
+    }
+    if (this.engine.checkMaintenance()) {
+      this.broadcastViews(this.engine);
+    }
+    await this.persist(this.engine);
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -126,6 +177,7 @@ export class GameRoomDO {
       if (!res.ok) {
         return new Response(JSON.stringify(res), { status: 400, headers: JSON_HEADERS });
       }
+      await this.persist(engine);
       this.broadcastViews(engine);
       return new Response(
         JSON.stringify({ ok: true, roomCode: code, playerId: res.playerId, sessionToken: res.sessionToken }),
@@ -143,7 +195,7 @@ export class GameRoomDO {
     return new Response('Not found', { status: 404 });
   }
 
-  webSocketMessage(ws: WebSocket, message: string | ArrayBuffer) {
+  async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer) {
     const tags = this.state.getTags(ws);
     const code = tags[0] ?? '';
     const engine = this.getEngine(code);
@@ -170,14 +222,13 @@ export class GameRoomDO {
         ws.close(4001, 'Unauthorized');
         return;
       }
-      this.socketPlayer.set(ws, playerId);
-      const view = engine.projectClientView(playerId);
-      if (view) this.send(ws, { type: 'STATE', view });
+      ws.serializeAttachment({ playerId });
+      await this.persist(engine);
       this.broadcastViews(engine);
       return;
     }
 
-    const playerId = this.socketPlayer.get(ws);
+    const playerId = this.getPlayerId(ws);
     if (!playerId) {
       this.send(ws, { type: 'ERROR', code: 'UNAUTHENTICATED', message: 'Authenticate first.' });
       return;
@@ -188,20 +239,34 @@ export class GameRoomDO {
       this.send(ws, { type: 'ERROR', code: res.code, message: res.message });
       return;
     }
+    if (res.kickedPlayerId) {
+      for (const peer of this.state.getWebSockets()) {
+        if (this.getPlayerId(peer) === res.kickedPlayerId) {
+          this.send(peer, { type: 'KICKED', reason: 'Removed by host.' });
+          try {
+            peer.close(4002, 'Kicked');
+          } catch {
+            // ignore
+          }
+        }
+      }
+    }
     if (res.chatMessage) {
       const recipients = new Set(engine.getChatRecipients(res.chatMessage.scope));
       for (const peer of this.state.getWebSockets()) {
-        const pid = this.socketPlayer.get(peer);
+        const pid = this.getPlayerId(peer);
         if (pid && recipients.has(pid)) this.send(peer, { type: 'CHAT', message: res.chatMessage });
       }
     }
+    await this.persist(engine);
     if (res.broadcast) this.broadcastViews(engine);
   }
 
-  webSocketClose(ws: WebSocket) {
-    const playerId = this.socketPlayer.get(ws);
+  async webSocketClose(ws: WebSocket) {
+    const playerId = this.getPlayerId(ws);
     if (!playerId || !this.engine) return;
     this.engine.markDisconnected(playerId);
+    await this.persist(this.engine);
     this.broadcastViews(this.engine);
   }
 }

@@ -401,10 +401,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     case 'FINISH_ROUND': {
       const step = getNextStep(state);
       if (!round || step.kind !== 'result') return state;
-      const scoring =
-        keepsScore(state.config) || MODES[state.config.mode].hasNightPhase
-          ? state.config.scoring
-          : { ...state.config.scoring, enabled: false };
+      const scoring = keepsScore(state.config) ? state.config.scoring : { ...state.config.scoring, enabled: false };
       const { deltas, breakdown } = scoreRound(round, scoring, step.winners, step.reason);
       const scores = { ...state.scores };
       for (const [id, pts] of Object.entries(deltas)) scores[id] = (scores[id] ?? 0) + pts;

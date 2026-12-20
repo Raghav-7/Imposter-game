@@ -112,7 +112,7 @@ export function recordRound(stats: StatsData, game: GameState, now = Date.now())
     const prev = players[key] ?? emptyPlayerStats(player.name);
     const team = roleTeam(role);
     const won = result.winners.includes(team);
-    const caught = isHunted(role) && round.eliminations.some((e) => e.playerId === player.id);
+    const caught = isHunted(role) && round.eliminations.some((e) => e.playerId === player.id && !e.night);
     const guessed = round.guesses.some((g) => g.playerId === player.id && g.correct);
     const streak = won ? prev.currentStreak + 1 : 0;
     players[key] = {

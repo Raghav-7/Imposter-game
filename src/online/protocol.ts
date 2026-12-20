@@ -1,6 +1,7 @@
 import type {
   GameConfig,
   GameModeId,
+  ModifierId,
   NightAction,
   NightOutcome,
   Phase,
@@ -81,6 +82,13 @@ export interface ClientView {
   /** Present when in game. */
   clueOrder: PlayerId[];
   direction: 'clockwise' | 'anticlockwise';
+  /** Active Chaos mode twists (visible to all players). */
+  modifiers: ModifierId[];
+  /** Server-evaluated next valid step so clients never render invalid buttons. */
+  nextStep: 'guess' | 'result' | 'continue' | 'wait';
+  nextGuesserId: PlayerId | null;
+  /** Number of players eliminated in the most recent vote/night batch. */
+  lastBatchCount: number;
   /** Current player's private data only. */
   self: {
     playerId: PlayerId;

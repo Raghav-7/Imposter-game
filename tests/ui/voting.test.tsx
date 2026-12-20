@@ -343,18 +343,19 @@ describe('setup', () => {
     expect(configStore.get()).toMatchObject({ playStyle: 'full', voting: true });
   });
 
-  it('Quick Play keeps the voting choice and never overwrites the saved Game settings', async () => {
+  it('keeps saved voting and abstention settings intact across setup navigation', async () => {
     configStore.set({
       ...configStore.get(),
       mode: 'undercover',
       difficulty: 'hard',
       roles: { detective: true, jester: false },
+      voting: true,
       allowAbstain: true,
     });
     const saved = configStore.get();
     await renderApp('/');
-    await press('home-quick', 800);
-    expect(getGameState().config).toMatchObject({ mode: 'classic', voting: true, allowAbstain: true });
+    expect(screen.getByTestId('home-play')).toBeTruthy();
+    expect(screen.queryByTestId('home-quick')).toBeNull();
     expect(configStore.get()).toEqual(saved);
   });
 });

@@ -63,7 +63,7 @@ export function scoreRound(
       }
     }
     if (reason === 'jesterVotedOut') {
-      const jester = round.eliminations.find((e) => e.role === 'jester');
+      const jester = round.eliminations.find((e) => e.role === 'jester' && !e.night);
       if (jester) add(jester.playerId, 'jesterOut', scoring.jesterVotedOut);
     }
   }

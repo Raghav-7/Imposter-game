@@ -133,14 +133,17 @@ async function revealAll(roles, opts = {}) {
 }
 
 const scenarios = {
-  /** Fresh install → onboarding → quick play full game, with backgrounding and kill/restart mid-reveal. */
+  /** Fresh install → onboarding → play full game, with backgrounding and kill/restart mid-reveal. */
   async full() {
     adb('logcat', '-c');
     await launch(true);
     await shot('onboarding');
     await tap({ id: 'onboarding-skip' }, 1500);
     await shot('home');
-    await tap({ id: 'home-quick' }, 2500);
+    await tap({ id: 'home-play' }, 900);
+    for (let i = 0; i < 5; i++) await tap({ id: 'player-quick-add' }, 200);
+    await tap({ id: 'players-next' }, 900);
+    await tap({ id: 'config-start' }, 2500);
     await shot('gate');
 
     // Player 1 reveals, then the app is backgrounded while the card is visible.
@@ -299,7 +302,9 @@ const scenarios = {
     adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
     await sleep(900);
     await shot('light-home');
-    await tap({ id: 'home-quick' }, 2500);
+    await tap({ id: 'home-play' }, 900);
+    await tap({ id: 'players-next' }, 900);
+    await tap({ id: 'config-start' }, 2500);
     await sleep(1000);
     await tap({ id: 'reveal-gate-ready' }, 1000);
     await shot('light-card-large-font');

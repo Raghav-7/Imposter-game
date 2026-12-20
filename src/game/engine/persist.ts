@@ -122,8 +122,10 @@ export function validateGameState(raw: unknown): GameState | null {
     (p): p is { id: string; name: string } => isRecord(p) && typeof p.id === 'string' && typeof p.name === 'string',
   );
   if (players.length !== raw.players.length || players.length < 3) return null;
+  const config = sanitizeConfig(raw.config);
   const ids = players.map((p) => p.id);
   if (new Set(ids).size !== ids.length) return null;
+  if (config.mode === 'nightfall' && (players.length < 5 || players.length > 15)) return null;
 
   const round = raw.round;
   if (round !== null) {
@@ -194,11 +196,27 @@ export function validateGameState(raw: unknown): GameState | null {
       if (!isRecord(n) || typeof n.cycle !== 'number' || !isStringArray(n.order) || typeof n.turnIndex !== 'number') {
         return null;
       }
+      if (n.turnIndex < 0 || n.turnIndex > n.order.length) return null;
       if (!isRecord(n.actions) || !isRecord(n.detectiveResults)) return null;
+      if (typeof n.healerSelfUsed !== 'boolean') n.healerSelfUsed = false;
+      if (n.lastHealedId !== null && typeof n.lastHealedId !== 'string') n.lastHealedId = null;
+      if (n.lastOutcome === undefined) n.lastOutcome = null;
+      if (
+        n.lastOutcome !== null &&
+        (!isRecord(n.lastOutcome) ||
+          typeof n.lastOutcome.cycle !== 'number' ||
+          !Array.isArray(n.lastOutcome.eliminated) ||
+          !Array.isArray(n.lastOutcome.reports))
+      ) {
+        return null;
+      }
     } else {
       round.night = null;
     }
     if ((phase === 'NIGHT_INTRO' || phase === 'NIGHT_TURN' || phase === 'NIGHT_REPORT') && !isRecord(round.night)) {
+      return null;
+    }
+    if (phase === 'NIGHT_REPORT' && !isRecord((round.night as Record<string, unknown>).lastOutcome)) {
       return null;
     }
   } else if (phase !== 'IDLE' && phase !== 'GAME_COMPLETE') {
@@ -226,7 +244,7 @@ export function validateGameState(raw: unknown): GameState | null {
     phase,
     sessionId: typeof raw.sessionId === 'string' ? raw.sessionId : '',
     players,
-    config: sanitizeConfig(raw.config),
+    config,
     round: round as GameState['round'],
     scores,
     roundsPlayed: typeof raw.roundsPlayed === 'number' && Number.isFinite(raw.roundsPlayed) ? raw.roundsPlayed : 0,

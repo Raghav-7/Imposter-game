@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -39,13 +39,16 @@ export function ChatSheet({
 
   const [scope, setScope] = useState<ChatScope>(availableScopes[0]!.id);
   const [draft, setDraft] = useState('');
+  const scrollRef = useRef<ScrollView>(null);
 
   const activeScope = availableScopes.some((s) => s.id === scope) ? scope : availableScopes[0]!.id;
+  const activeScopeLabel = availableScopes.find((s) => s.id === activeScope)?.label ?? activeScope;
   const messages = view.chat.filter((m) => m.scope === activeScope && !mutedLocal.includes(m.senderId));
 
   const send = () => {
     const clean = draft.trim();
     if (!clean) return;
+    if (view.members.find((m) => m.id === view.self.playerId)?.muted) return;
     if (sendOnlineCommand({ type: 'SEND_CHAT', scope: activeScope, text: clean })) {
       setDraft('');
     }
@@ -111,7 +114,12 @@ export function ChatSheet({
             </Pressable>
           ) : null}
 
-          <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
+          <ScrollView
+            ref={scrollRef}
+            onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: false })}
+            style={styles.list}
+            contentContainerStyle={styles.listContent}
+          >
             {messages.length === 0 ? (
               <AppText variant="caption" tone="muted" align="center" style={styles.empty}>
                 No messages yet in {activeScope} chat.
@@ -152,7 +160,7 @@ export function ChatSheet({
               value={draft}
               onChangeText={(v) => setDraft(v.slice(0, MAX_CHAT_LENGTH))}
               onSubmitEditing={send}
-              placeholder={`Message ${activeScope}…`}
+              placeholder={`Message ${activeScopeLabel}…`}
               placeholderTextColor={p.textFaint}
               style={[styles.input, { color: p.text, backgroundColor: p.surfaceHigh, borderColor: p.border }]}
               maxLength={MAX_CHAT_LENGTH}

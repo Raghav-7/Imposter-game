@@ -1,5 +1,5 @@
 import { MAX_IMPOSTERS, MAX_PLAYERS, MIN_PLAYERS, MODES, NIGHTFALL_MAX_PLAYERS, NIGHTFALL_MIN_PLAYERS } from '../modes';
-import type { GameConfig, Player, WordSource } from '../types';
+import type { GameConfig, GameModeId, Player, WordSource } from '../types';
 import { charLength, cleanText, MAX_NAME_LENGTH, normalizeKey } from './text';
 import { resolveCategoryPool } from './words';
 
@@ -20,14 +20,19 @@ export type SetupIssue =
 /**
  * Largest number of imposters for `playerCount` players. The non-imposter side
  * (excluding a Jester) must strictly outnumber the imposters, capped at 3.
- *   3 → 1, 4 → 1, 5 → 2, 6 → 2, 7+ → 3   (one less slot if Jester is on)
+ *   Classic/others: 3 → 1, 4 → 1, 5 → 2, 6 → 2, 7+ → 3 (one less slot if Jester is on)
+ *   Nightfall: 5–6 → 1, 7–9 → 2, 10+ → 3 (prevents instant Night 1 parity wins)
  */
 export function maxImposters(
   playerCount: number,
-  config: { roles: { jester: boolean; detective?: boolean; healer?: boolean } },
+  config: { mode?: GameModeId; roles: { jester: boolean; detective?: boolean; healer?: boolean } },
 ): number {
   const jester = config.roles.jester ? 1 : 0;
   const byRatio = Math.floor((playerCount - jester - 1) / 2);
+  if (config.mode === 'nightfall') {
+    const nightCap = playerCount >= 10 ? 3 : playerCount >= 7 ? 2 : 1;
+    return Math.max(0, Math.min(MAX_IMPOSTERS, nightCap, byRatio));
+  }
   return Math.max(0, Math.min(MAX_IMPOSTERS, byRatio));
 }
 
@@ -66,7 +71,7 @@ export function validateSetup(players: readonly Player[], config: GameConfig, so
   if (players.length >= MIN_PLAYERS && config.imposterCount > maxImposters(players.length, config)) {
     issues.push('tooManyImposters');
   }
-  // Nightfall has no words; Questions uses its own question list.
+  // Questions uses its own built-in question list.
   if (!mode.usesWords || mode.oddContent === 'question') return issues;
   const pool = resolveCategoryPool(config.categoryId, source, config);
   if (pool === null) issues.push('categoryMissing');

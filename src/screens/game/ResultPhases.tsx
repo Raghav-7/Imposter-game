@@ -48,12 +48,12 @@ export function RoundResultPhase({ state }: { state: GameState }) {
   const round = state.round!;
   const result = round.result!;
   const civiliansWon = result.winners.includes('civilians');
-  // Words only (with voting) has no scoreboard: straight to the next round.
-  const simple = state.config.playStyle === 'simple';
+  // Words only (with voting) has no scoreboard: straight to the next round. Nightfall always uses scoreboard.
+  const simple = state.config.playStyle === 'simple' && state.config.mode !== 'nightfall';
   const showPoints = keepsScore(state.config);
   const next = useGuardedCallback(() => {
     const res = startNextRound(source);
-    if (!res.ok) toast(setupIssueMessage(res.errors[0]!, t, state.players.length));
+    if (!res.ok) toast(setupIssueMessage(res.errors[0]!, t, state.players.length, state.config.mode));
   }, 1200);
 
   useEffect(() => {
@@ -91,7 +91,7 @@ export function RoundResultPhase({ state }: { state: GameState }) {
         </AppText>
       </PopIn>
 
-      {state.config.mode !== 'nightfall' ? (
+      {round.setup.word.word.length > 0 ? (
         <FadeIn delay={250}>
           <WordsCard state={state} testID="round-word" />
         </FadeIn>
@@ -257,7 +257,7 @@ export function GameCompletePhase({ state }: { state: GameState }) {
 
   const playAgain = useGuardedCallback(() => {
     const res = startNewGame(state.players, state.config, source);
-    if (!res.ok) toast(setupIssueMessage(res.errors[0]!, t, state.players.length));
+    if (!res.ok) toast(setupIssueMessage(res.errors[0]!, t, state.players.length, state.config.mode));
   }, 1200);
 
   return (
@@ -292,7 +292,7 @@ export function GameCompletePhase({ state }: { state: GameState }) {
                   #{h.number}
                 </AppText>
                 <AppText variant="bodyStrong" numberOfLines={1} style={styles.flex}>
-                  {state.config.mode === 'nightfall' ? t('mode.nightfall.name') : h.word}
+                  {h.word.length > 0 ? h.word : t('mode.nightfall.name')}
                   {h.altWord ? ` / ${h.altWord}` : ''}
                 </AppText>
                 <AppText

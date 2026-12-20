@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useKeyboardVisible } from '../hooks/useKeyboardVisible';
 import { useT } from '../localization';
 import { applyBackup, parseBackup } from '../state/backup';
+import { parseCsvCategories } from '../state/csvBackup';
 import { RADIUS, SPACE, usePalette } from '../theme';
 import { AppText } from './AppText';
 import { Button } from './Button';
@@ -37,7 +38,7 @@ export function ImportSheet({
   };
 
   const doImport = () => {
-    const backup = parseBackup(text);
+    const backup = parseBackup(text) ?? parseCsvCategories(text);
     if (!backup) {
       setError(t('categories.importInvalid'));
       return;

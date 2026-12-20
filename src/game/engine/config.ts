@@ -36,9 +36,11 @@ export function defaultVotingFor(playStyle: GameConfig['playStyle']): boolean {
   return playStyle === 'full';
 }
 
-/** Points are only kept in the Full game with voting on; Words only never keeps score. */
-export function keepsScore(config: Pick<GameConfig, 'playStyle' | 'voting' | 'scoring'>): boolean {
-  return config.playStyle === 'full' && config.voting && config.scoring.enabled;
+/** Points are kept in Full game with voting on, and in Nightfall (which always votes). */
+export function keepsScore(config: Pick<GameConfig, 'mode' | 'playStyle' | 'voting' | 'scoring'>): boolean {
+  if (!config.scoring.enabled) return false;
+  if (config.mode === 'nightfall') return true;
+  return config.playStyle === 'full' && config.voting;
 }
 
 /** Quick Play: zero-config sensible game. */

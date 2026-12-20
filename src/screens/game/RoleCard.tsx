@@ -25,6 +25,7 @@ export function RoleCard({ view }: { view: SecretView }) {
   const colors = p.secretBg;
   const accent = p.scheme === 'dark' ? '#B9A6FF' : p.primary;
 
+  const isNightfall = view.contentKind === 'nightfall';
   let title: string;
   let tip: string | null = null;
   switch (view.shownRole) {
@@ -36,7 +37,7 @@ export function RoleCard({ view }: { view: SecretView }) {
       break;
     case 'detective':
       title = t('role.detective.card');
-      tip = t('role.detective.tip');
+      tip = isNightfall ? null : t('role.detective.tip');
       break;
     case 'agent':
       title = t('role.agent.card');
@@ -44,7 +45,7 @@ export function RoleCard({ view }: { view: SecretView }) {
       break;
     case 'healer':
       title = t('role.healer.card');
-      tip = t('role.healer.tip');
+      tip = isNightfall ? t('night.tip.healer') : t('role.healer.tip');
       break;
     case 'jester':
       title = t('role.jester.card');
@@ -79,6 +80,22 @@ export function RoleCard({ view }: { view: SecretView }) {
       <View style={styles.sectionSecret}>
         {view.contentKind === 'nightfall' ? (
           <>
+            {view.word !== null ? (
+              <>
+                <AppText variant="label" tone="muted" align="center" style={styles.sectionLabel}>
+                  {t('reveal.yourWord')}
+                </AppText>
+                <View style={styles.word}>
+                  <SecretWord word={view.word} testID="role-word" />
+                </View>
+              </>
+            ) : view.shownRole === 'imposter' && view.categoryHint ? (
+              <View style={[styles.hint, { backgroundColor: '#00000033' }]}>
+                <AppText variant="label" align="center" testID="role-category">
+                  {t('reveal.categoryHint', { category: view.categoryHint.toUpperCase() })}
+                </AppText>
+              </View>
+            ) : null}
             <AppText variant="label" tone="muted" align="center" style={styles.sectionLabel}>
               {t('night.objectiveLabel')}
             </AppText>

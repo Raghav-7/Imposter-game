@@ -42,7 +42,8 @@ export default function ConfigScreen() {
   const n = players.length;
   const max = Math.max(1, maxImposters(n, config));
   const jesterAllowed =
-    n >= MIN_PLAYERS_FOR_JESTER && maxImposters(n, { roles: { ...config.roles, jester: true } }) >= 1;
+    n >= MIN_PLAYERS_FOR_JESTER &&
+    maxImposters(n, { mode: config.mode, roles: { ...config.roles, jester: true } }) >= 1;
 
   // Keep the config valid when the player count changes.
   useEffect(() => {
@@ -72,13 +73,13 @@ export default function ConfigScreen() {
   const start = useGuardedCallback(() => {
     if (issues.length > 0) {
       haptic('error');
-      toast(setupIssueMessage(issues[0]!, t, n));
+      toast(setupIssueMessage(issues[0]!, t, n, config.mode));
       return;
     }
     const res = startNewGame(players, config, source);
     if (!res.ok) {
       haptic('error');
-      toast(setupIssueMessage(res.errors[0]!, t, n));
+      toast(setupIssueMessage(res.errors[0]!, t, n, config.mode));
       return;
     }
     haptic('confirm');
@@ -97,7 +98,7 @@ export default function ConfigScreen() {
         <>
           {issues.length > 0 ? (
             <AppText variant="caption" tone="danger" align="center" accessibilityLiveRegion="polite">
-              {setupIssueMessage(issues[0]!, t, n)}
+              {setupIssueMessage(issues[0]!, t, n, config.mode)}
             </AppText>
           ) : null}
           <Button
@@ -159,7 +160,12 @@ export default function ConfigScreen() {
         })}
       </View>
 
-      <SectionTitle hint={t('config.impostersHint', { max, players: t('common.players_other', { count: n }) })}>
+      <SectionTitle
+        hint={t('config.impostersHint', {
+          max,
+          players: t('common.players_other', { count: n }),
+        }).replace('1 imposters', '1 imposter')}
+      >
         {hiddenLabel}
       </SectionTitle>
       <Card style={styles.stepperCard}>
@@ -179,12 +185,6 @@ export default function ConfigScreen() {
         <Card style={styles.note}>
           <AppText variant="caption" tone="muted" testID="config-questions-note">
             {t('config.questionsNote')}
-          </AppText>
-        </Card>
-      ) : nightfall ? (
-        <Card style={styles.note}>
-          <AppText variant="caption" tone="muted" testID="config-nightfall-note">
-            {t('config.nightfallNote')}
           </AppText>
         </Card>
       ) : (
@@ -231,18 +231,22 @@ export default function ConfigScreen() {
         </>
       )}
 
-      {full && !nightfall ? (
+      {full || nightfall ? (
         <>
           <SectionTitle>{t('config.timers')}</SectionTitle>
-          <AppText variant="caption" tone="muted" style={styles.subLabel}>
-            {t('config.clueTimer')}
-          </AppText>
-          <Segmented
-            label={t('config.clueTimer')}
-            value={config.clueTimerSec}
-            onChange={(v) => set({ clueTimerSec: v })}
-            options={CLUE_TIMER_OPTIONS.map((s) => ({ value: s, label: sec(s) }))}
-          />
+          {!nightfall ? (
+            <>
+              <AppText variant="caption" tone="muted" style={styles.subLabel}>
+                {t('config.clueTimer')}
+              </AppText>
+              <Segmented
+                label={t('config.clueTimer')}
+                value={config.clueTimerSec}
+                onChange={(v) => set({ clueTimerSec: v })}
+                options={CLUE_TIMER_OPTIONS.map((s) => ({ value: s, label: sec(s) }))}
+              />
+            </>
+          ) : null}
           <AppText variant="caption" tone="muted" style={styles.subLabel}>
             {t('config.discussionTimer')}
           </AppText>
@@ -382,7 +386,7 @@ export default function ConfigScreen() {
       {advanced ? (
         <View style={styles.advanced}>
           <Card style={styles.listCard}>
-            {config.mode === 'classic' || config.mode === 'chaos' ? (
+            {config.mode === 'classic' || config.mode === 'chaos' || nightfall ? (
               <ToggleRow
                 label={t('config.imposterHint')}
                 hint={t('config.imposterHintHint')}
@@ -423,7 +427,7 @@ export default function ConfigScreen() {
             </>
           ) : null}
 
-          {full && voting ? (
+          {(full && voting) || nightfall ? (
             <>
               <SectionTitle>{t('config.scoring')}</SectionTitle>
               <Card style={styles.listCard}>

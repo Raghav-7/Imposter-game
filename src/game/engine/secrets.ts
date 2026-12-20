@@ -25,10 +25,17 @@ export function getSecretView(state: GameState, playerId: PlayerId): SecretView 
   };
 
   if (mode.hasNightPhase) {
-    if (role === 'imposter' && state.config.impostersSeeTeammates) {
-      view.teammateNames = Object.keys(setup.roles)
-        .filter((id) => id !== playerId && setup.roles[id] === 'imposter')
-        .map(nameOf);
+    if (role === 'imposter') {
+      if (state.config.imposterHint && mode.imposterSeesCategory) {
+        view.categoryHint = setup.word.categoryName || null;
+      }
+      if (state.config.impostersSeeTeammates) {
+        view.teammateNames = Object.keys(setup.roles)
+          .filter((id) => id !== playerId && setup.roles[id] === 'imposter' && round.alive.includes(id))
+          .map(nameOf);
+      }
+    } else {
+      view.word = setup.word.word;
     }
     return view;
   }
