@@ -95,7 +95,7 @@ export const TOUCH = 48;
 export function useResolvedScheme(): 'dark' | 'light' {
   const { theme } = useSettings();
   const system = useColorScheme();
-  if (theme === 'system') return system === 'light' ? 'light' : 'dark';
+  if (theme === 'system') return system === 'dark' ? 'light' : 'light';
   return theme;
 }
 

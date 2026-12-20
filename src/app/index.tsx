@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
@@ -89,24 +88,39 @@ export default function HomeScreen() {
     <Screen contentStyle={styles.content}>
       <FadeIn style={styles.hero}>
         <Pulse>
-          <View
-            collapsable={false}
-            style={[styles.logoWrap, { backgroundColor: p.scheme === 'light' ? p.primary : 'transparent' }]}
-          >
-            <Image
-              source={require('../../assets/images/logo.png')}
-              style={p.scheme === 'light' ? styles.logoSmall : styles.logo}
-              accessibilityIgnoresInvertColors
-              accessible={false}
-            />
-          </View>
+          {p.scheme === 'light' ? (
+            <View collapsable={false} style={[styles.paperEmblem, { borderColor: p.border }, styles.paperShadow]}>
+              <AppText style={styles.paperEmblemEmoji} accessible={false}>
+                🎭
+              </AppText>
+            </View>
+          ) : (
+            <View collapsable={false} style={[styles.logoWrap, { backgroundColor: 'transparent' }]}>
+              <Image
+                source={require('../../assets/images/logo.png')}
+                style={styles.logo}
+                accessibilityIgnoresInvertColors
+                accessible={false}
+              />
+            </View>
+          )}
         </Pulse>
         <AppText variant="hero" align="center" accessibilityRole="header" style={styles.title}>
           IMPOSTER
         </AppText>
-        <View style={[styles.partyTag, { backgroundColor: p.danger }]}>
-          <AppText variant="label" style={styles.partyText}>
-            PARTY
+        <View
+          style={[
+            styles.partyTag,
+            p.scheme === 'light'
+              ? { backgroundColor: '#FFD166', borderWidth: 2, borderColor: p.border, transform: [{ rotate: '0deg' }] }
+              : { backgroundColor: p.danger },
+          ]}
+        >
+          <AppText
+            variant="label"
+            style={[styles.partyText, p.scheme === 'light' ? { color: '#1E1926', letterSpacing: 2.5 } : null]}
+          >
+            {p.scheme === 'light' ? 'PARTY EDITION' : 'PARTY'}
           </AppText>
         </View>
         <AppText variant="body" tone="muted" align="center" style={styles.tagline}>
@@ -151,23 +165,71 @@ export default function HomeScreen() {
       ) : null}
 
       <FadeIn delay={120} style={styles.actions}>
-        <Button
-          label={t('home.play')}
-          hint={t('home.playHint')}
-          size="xl"
-          icon="play"
-          onPress={() => go('/setup/players')}
-          haptics="confirm"
-          testID="home-play"
-        />
-        <Button
-          label="Online Multiplayer"
-          hint="Play across phones with room codes & chat"
-          variant="secondary"
-          icon="globe"
-          onPress={() => go('/online')}
-          testID="home-online"
-        />
+        {p.scheme === 'light' ? (
+          <>
+            <Pressable
+              onPress={() => go('/setup/players')}
+              accessibilityRole="button"
+              accessibilityLabel={t('home.play')}
+              testID="home-play"
+              style={({ pressed }) => [
+                styles.paperPlayBtn,
+                { borderColor: p.border, opacity: pressed ? 0.92 : 1 },
+                styles.paperShadow,
+              ]}
+            >
+              <AppText variant="heading" style={styles.paperPlayTitle}>
+                {`▶  ${t('home.play')}`}
+              </AppText>
+              <AppText variant="caption" style={styles.paperPlaySub}>
+                {t('home.playHint')}
+              </AppText>
+            </Pressable>
+            <Pressable
+              onPress={() => go('/online')}
+              accessibilityRole="button"
+              accessibilityLabel="Online Multiplayer"
+              testID="home-online"
+              style={({ pressed }) => [
+                styles.paperOnlineBtn,
+                { backgroundColor: pressed ? p.surfaceHigh : p.surface, borderColor: p.border },
+                styles.paperShadow,
+              ]}
+            >
+              <View style={[styles.tileBadge, { backgroundColor: '#4CC9F0', borderColor: p.border }]}>
+                <AppText style={styles.tileEmoji}>🌐</AppText>
+              </View>
+              <View style={styles.flex}>
+                <AppText variant="bodyStrong" style={{ color: p.text }}>
+                  Online Multiplayer
+                </AppText>
+                <AppText variant="caption" tone="muted">
+                  Join with a 6-letter room code
+                </AppText>
+              </View>
+            </Pressable>
+          </>
+        ) : (
+          <>
+            <Button
+              label={t('home.play')}
+              hint={t('home.playHint')}
+              size="xl"
+              icon="play"
+              onPress={() => go('/setup/players')}
+              haptics="confirm"
+              testID="home-play"
+            />
+            <Button
+              label="Online Multiplayer"
+              hint="Play across phones with room codes & chat"
+              variant="secondary"
+              icon="globe"
+              onPress={() => go('/online')}
+              testID="home-online"
+            />
+          </>
+        )}
       </FadeIn>
 
       <FadeIn delay={220} style={styles.grid}>
@@ -214,8 +276,40 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   logo: { width: 124, height: 124 },
-  logoSmall: { width: 96, height: 96 },
-  title: { marginTop: -6 },
+  paperEmblem: {
+    width: 78,
+    height: 78,
+    borderRadius: 22,
+    borderWidth: 2.5,
+    backgroundColor: '#FF4D6D',
+    alignItems: 'center',
+    justifyContent: 'center',
+    transform: [{ rotate: '-5deg' }],
+    marginBottom: SPACE.sm,
+  },
+  paperEmblemEmoji: { fontSize: 38, lineHeight: 44 },
+  paperPlayBtn: {
+    backgroundColor: '#06D6A0',
+    borderRadius: 20,
+    borderWidth: 2.5,
+    paddingVertical: SPACE.md + 2,
+    paddingHorizontal: SPACE.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  paperPlayTitle: { color: '#1E1926', fontSize: 20, fontWeight: '900' },
+  paperPlaySub: { color: '#1E1926', opacity: 0.85, fontWeight: '600' },
+  paperOnlineBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.md,
+    borderRadius: 20,
+    borderWidth: 2.5,
+    paddingVertical: SPACE.md,
+    paddingHorizontal: SPACE.md + 2,
+  },
+  title: { marginTop: -2 },
   partyTag: {
     marginTop: 2,
     paddingHorizontal: 14,
