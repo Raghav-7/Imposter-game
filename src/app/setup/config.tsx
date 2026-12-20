@@ -10,9 +10,9 @@ import { toast } from '../../components/Overlay';
 import { Screen } from '../../components/Screen';
 import { CLUE_TIMER_OPTIONS, DISCUSSION_TIMER_OPTIONS } from '../../game/engine/config';
 import { maxImposters, MIN_PLAYERS_FOR_JESTER, validateSetup } from '../../game/engine/validation';
-import { imposterIsUnaware, MODE_ORDER, MODES } from '../../game/modes';
+import { imposterIsUnaware, MODE_ORDER } from '../../game/modes';
 import { SCORE_LIMITS } from '../../game/scoring';
-import type { GameConfig, ScoringConfig } from '../../game/types';
+import type { GameConfig, GameModeId, ScoringConfig } from '../../game/types';
 import { haptic } from '../../haptics';
 import { useT } from '../../localization';
 import { setupIssueMessage } from '../../utils/messages';
@@ -22,6 +22,15 @@ import { describeTopics, useWordSource } from '../../state/wordSource';
 import { RADIUS, SPACE, usePalette } from '../../theme';
 import { useGuardedCallback } from '../../utils/useGuardedCallback';
 import { safeBack } from '../../utils/navigation';
+
+const MODE_ICONS: Readonly<Record<GameModeId, React.ComponentProps<typeof Ionicons>['name']>> = {
+  classic: 'eye-off-outline',
+  undercover: 'glasses-outline',
+  lost: 'compass-outline',
+  questions: 'help-circle-outline',
+  chaos: 'shuffle-outline',
+  nightfall: 'moon-outline',
+};
 
 export default function ConfigScreen() {
   const t = useT();
@@ -148,7 +157,17 @@ export default function ConfigScreen() {
               ]}
             >
               <View style={styles.modeHead}>
-                <AppText style={styles.modeEmoji}>{MODES[id].emoji}</AppText>
+                <View
+                  style={[
+                    styles.modeIconBadge,
+                    {
+                      backgroundColor: selected ? p.primary : p.surfaceHigh,
+                      borderColor: selected ? p.primary : p.border,
+                    },
+                  ]}
+                >
+                  <Ionicons name={MODE_ICONS[id]} size={20} color={selected ? '#FFFFFF' : p.primary} />
+                </View>
                 {selected ? <Ionicons name="checkmark-circle" size={20} color={p.primary} /> : null}
               </View>
               <AppText variant="heading">{t(`mode.${id}.name`)}</AppText>
@@ -476,7 +495,14 @@ const styles = StyleSheet.create({
   note: { marginTop: SPACE.xl, paddingVertical: SPACE.md },
   mode: { flexBasis: '47%', flexGrow: 1, borderRadius: RADIUS.lg, borderWidth: 1.5, padding: SPACE.md, gap: 4 },
   modeHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  modeEmoji: { fontSize: 26, lineHeight: 32 },
+  modeIconBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   stepperCard: { flexDirection: 'row', alignItems: 'center', paddingVertical: SPACE.sm },
   categoryRow: {
     flexDirection: 'row',

@@ -1,8 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { Platform, Pressable, Share, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '../../components/AppText';
 import { Button } from '../../components/Button';
@@ -13,8 +12,8 @@ import { Screen } from '../../components/Screen';
 import { enabledTopicIds } from '../../game';
 import { useT } from '../../localization';
 import { useCustomCategories, useGameConfig } from '../../state/appData';
-import { buildBackup } from '../../state/backup';
-import { buildCsvTemplate } from '../../state/csvBackup';
+import { buildExcelWorkbookBase64, buildTxtTemplate } from '../../state/excelBackup';
+import { saveAndShareExcel, saveAndShareTextFile } from '../../state/fileIO';
 import { useWordSource } from '../../state/wordSource';
 import { RADIUS, SPACE, usePalette } from '../../theme';
 import { safeBack } from '../../utils/navigation';
@@ -26,40 +25,32 @@ export default function CategoriesScreen() {
   const [importing, setImporting] = useState(false);
   const config = useGameConfig();
   const source = useWordSource();
-  // Same count the topic picker shows.
   const enabledCount = enabledTopicIds(config, source.categories).length;
 
-  const exportCategories = async () => {
+  const downloadExcelTemplate = async () => {
     try {
-      await Share.share({
-        message: JSON.stringify(buildBackup({ players: false, settings: false })),
-        title: t('categories.exportMessage'),
-      });
+      const base64 = buildExcelWorkbookBase64(custom);
+      await saveAndShareExcel('imposter-party-words-template.xlsx', base64);
+      toast(t('categories.csvCopied'));
     } catch {
       toast(t('common.error.generic'));
     }
   };
 
-  const exportCsvTemplate = async () => {
-    const csv = buildCsvTemplate(custom);
+  const downloadTxtTemplate = async () => {
     try {
-      if (Platform.OS === 'web' && typeof document !== 'undefined') {
-        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'imposter-party-words-template.csv';
-        a.click();
-        URL.revokeObjectURL(url);
-        toast(t('categories.csvCopied'));
-        return;
-      }
-      await Clipboard.setStringAsync(csv);
+      const content = buildTxtTemplate(custom);
+      await saveAndShareTextFile('imposter-party-words.txt', content);
       toast(t('categories.csvCopied'));
-      await Share.share({
-        message: csv,
-        title: t('categories.csvTemplateTitle'),
-      });
+    } catch {
+      toast(t('common.error.generic'));
+    }
+  };
+
+  const exportExcel = async () => {
+    try {
+      const base64 = buildExcelWorkbookBase64(custom);
+      await saveAndShareExcel('imposter-party-my-words.xlsx', base64);
     } catch {
       toast(t('common.error.generic'));
     }
@@ -109,38 +100,48 @@ export default function CategoriesScreen() {
         style={styles.newBtn}
         testID="categories-new"
       />
-      <View style={styles.tools}>
+
+      <SectionTitle hint={t('categories.fileHint')}>Excel & TXT</SectionTitle>
+      <View style={styles.fileActions}>
         <Button
           label={t('categories.import')}
-          icon="download-outline"
-          variant="ghost"
+          icon="cloud-upload-outline"
+          variant="primary"
           size="md"
-          style={styles.flex}
           onPress={() => setImporting(true)}
           testID="categories-import"
         />
         <Button
-          label={t('categories.export')}
-          icon="share-outline"
-          variant="ghost"
+          label={t('categories.csvTemplate')}
+          icon="grid-outline"
+          variant="secondary"
           size="md"
-          style={styles.flex}
-          onPress={exportCategories}
-          disabled={custom.length === 0}
-          testID="categories-export"
+          onPress={() => void downloadExcelTemplate()}
+          testID="categories-excel-template"
         />
+        <View style={styles.tools}>
+          <Button
+            label={t('categories.txtTemplate')}
+            icon="document-text-outline"
+            variant="ghost"
+            size="md"
+            style={styles.flex}
+            onPress={() => void downloadTxtTemplate()}
+            testID="categories-txt-template"
+          />
+          <Button
+            label={t('categories.export')}
+            icon="share-outline"
+            variant="ghost"
+            size="md"
+            style={styles.flex}
+            onPress={() => void exportExcel()}
+            disabled={custom.length === 0}
+            testID="categories-export"
+          />
+        </View>
       </View>
-      <Button
-        label={t('categories.csvTemplate')}
-        icon="grid-outline"
-        variant="secondary"
-        size="md"
-        onPress={exportCsvTemplate}
-        style={styles.csvBtn}
-        testID="categories-csv-template"
-      />
 
-      {/* Which topics a game uses is chosen in one place: the topic picker. */}
       <SectionTitle hint={t('categories.subtitle')}>{t('categories.poolTitle')}</SectionTitle>
       <Card style={styles.builtIn}>
         <ListRow
@@ -170,9 +171,9 @@ const styles = StyleSheet.create({
     minHeight: 60,
   },
   emoji: { fontSize: 26, lineHeight: 32 },
-  newBtn: { marginTop: SPACE.md },
-  tools: { flexDirection: 'row', gap: SPACE.sm, marginTop: SPACE.sm },
-  csvBtn: { marginTop: SPACE.sm },
+  newBtn: { marginTop: SPACE.md, marginBottom: SPACE.lg },
+  fileActions: { gap: SPACE.sm },
+  tools: { flexDirection: 'row', gap: SPACE.sm },
   builtIn: { paddingVertical: SPACE.xs, paddingHorizontal: SPACE.xs },
   flex: { flex: 1 },
 });

@@ -10,7 +10,7 @@ import type {
   Team,
   VoteOutcome,
 } from '../types';
-import { createRng, seedFromNumber, type Seed, shuffle } from './rng';
+import { seedFromNumber, type Seed } from './rng';
 
 /**
  * Pure Nightfall night-phase logic.
@@ -35,12 +35,12 @@ import { createRng, seedFromNumber, type Seed, shuffle } from './rng';
 export function createNightState(
   alive: readonly PlayerId[],
   cycle: number,
-  seed: Seed,
+  _seed: Seed,
   prev?: NightState | null,
 ): NightState {
   return {
     cycle,
-    order: shuffle(createRng(seed), alive),
+    order: alive.slice(),
     turnIndex: 0,
     actions: {},
     healerSelfUsed: prev?.healerSelfUsed ?? false,
