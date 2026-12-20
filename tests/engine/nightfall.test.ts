@@ -17,6 +17,7 @@ import {
   type GameState,
   type PlayerId,
 } from '../../src/game';
+import { isValidNightAction } from '../../src/game/engine/night';
 import { decodeSave, encodeSave, validateGameState } from '../../src/game/engine/persist';
 import { emptyStats, recordRound } from '../../src/state/stats';
 import {
@@ -377,5 +378,163 @@ describe('Nightfall simultaneous night resolution', () => {
       const huntedLeft = s.round!.alive.filter((id) => isHunted(s.round!.setup.roles[id]!)).length;
       if (s.round!.result!.reason === 'allCaught') expect(huntedLeft).toBe(0);
     }
+  });
+
+  it('unified Nightfall turn resolves Vote + Kill + Save + Check simultaneously (Jester vote precedence)', () => {
+    const s = enterNight(
+      startGame(
+        makePlayers(8),
+        nfConfig({
+          imposterCount: 2,
+          impostersSeeTeammates: true,
+          roles: { healer: true, detective: true, jester: true },
+        }),
+      ),
+    );
+    const [imp1, imp2] = idsWithRole(s, 'imposter') as [PlayerId, PlayerId];
+    const healer = idsWithRole(s, 'healer')[0]!;
+    const det = idsWithRole(s, 'detective')[0]!;
+    const jester = idsWithRole(s, 'jester')[0]!;
+    const civs = idsWithRole(s, 'civilian');
+    // Self-vote must be rejected.
+    expect(isValidNightAction(s.round!, s.config, civs[0]!, { kind: 'watch', voteTargetId: civs[0]! })).toBe(false);
+    // Everyone votes out Jester, while imp1 ALSO tries to kill Jester and imp2 attacks civs[0] (healed).
+    let cur = s;
+    for (const actorId of cur.round!.night!.order) {
+      const role = cur.round!.setup.roles[actorId]!;
+      const voteTargetId = actorId === jester ? civs[0]! : jester;
+      const action =
+        role === 'imposter'
+          ? ({ kind: 'eliminate', targetId: actorId === imp1 ? jester : civs[0]!, voteTargetId } as const)
+          : role === 'healer'
+            ? ({ kind: 'protect', targetId: civs[0]!, voteTargetId } as const)
+            : role === 'detective'
+              ? ({ kind: 'investigate', targetId: imp1, voteTargetId } as const)
+              : ({ kind: 'watch', voteTargetId } as const);
+      cur = apply(cur, { type: 'SUBMIT_NIGHT_ACTION', actorId, action });
+    }
+    cur = apply(cur, { type: 'RESOLVE_NIGHT' });
+    const out = cur.round!.night!.lastOutcome!;
+    // Vote out takes precedence over simultaneous kill -> Jester has night:false and wins!
+    expect(out.voteReport).toEqual([{ playerId: jester, role: 'jester' }]);
+    expect(out.reports).toEqual([]);
+    expect(out.blockedCount).toBe(1);
+    expect(cur.round!.night!.detectiveResults[det]).toEqual([{ targetId: imp1, isImposter: true }]);
+    expect(getNextStep(cur)).toEqual({ kind: 'result', winners: ['jester', 'imposters'], reason: 'jesterVotedOut' });
+    // Suppress unused check warning on healer
+    expect(healer).toBeTruthy();
+    expect(imp2).toBeTruthy();
+  });
+
+  it('unified Nightfall tie revotes only among living tied candidates without double-killing', () => {
+    const s = enterNight(
+      startGame(
+        makePlayers(7),
+        nfConfig({
+          imposterCount: 1,
+          roles: { healer: true, detective: true, jester: false },
+        }),
+      ),
+    );
+    const imp = idsWithRole(s, 'imposter')[0]!;
+    const healer = idsWithRole(s, 'healer')[0]!;
+    const det = idsWithRole(s, 'detective')[0]!;
+    const civs = idsWithRole(s, 'civilian');
+    // Force a tie between civs[0] and civs[1] (2 votes each), everyone else gets <= 1.
+    // Imposter attacks civs[2] (not tied), Healer protects civs[3].
+    const voteMap: Record<PlayerId, PlayerId> = {
+      [civs[0]!]: civs[1]!,
+      [civs[1]!]: civs[0]!,
+      [civs[2]!]: civs[0]!,
+      [civs[3]!]: civs[1]!,
+      [imp]: civs[2]!,
+      [healer]: civs[3]!,
+      [det]: imp,
+    };
+    let cur = s;
+    for (const actorId of cur.round!.night!.order) {
+      const role = cur.round!.setup.roles[actorId]!;
+      const voteTargetId = voteMap[actorId]!;
+      const action =
+        role === 'imposter'
+          ? ({ kind: 'eliminate', targetId: civs[2]!, voteTargetId } as const)
+          : role === 'healer'
+            ? ({ kind: 'protect', targetId: civs[3]!, voteTargetId } as const)
+            : role === 'detective'
+              ? ({ kind: 'investigate', targetId: imp, voteTargetId } as const)
+              : ({ kind: 'watch', voteTargetId } as const);
+      cur = apply(cur, { type: 'SUBMIT_NIGHT_ACTION', actorId, action });
+    }
+    cur = apply(cur, { type: 'RESOLVE_NIGHT' });
+    expect(cur.phase).toBe('NIGHT_REPORT');
+    expect(cur.round!.night!.lastOutcome!.vote?.needsRevote).toBe(true);
+    expect(cur.round!.night!.lastOutcome!.reports).toEqual([{ playerId: civs[2]!, role: 'civilian' }]);
+    const aliveAfterKill = cur.round!.alive.slice();
+
+    // Start revote directly from NIGHT_REPORT (no double-kill, only living tied candidates).
+    cur = apply(cur, { type: 'START_REVOTE' });
+    expect(cur.phase).toBe('VOTING');
+    expect(cur.round!.voting!.isRevote).toBe(true);
+    expect(cur.round!.voting!.candidates.sort()).toEqual([civs[0]!, civs[1]!].sort());
+    expect(cur.round!.alive).toEqual(aliveAfterKill);
+
+    // Also test direct NIGHT_REPORT -> START_NIGHT transition preserves living clueOrder.
+    const nextCycleBase = apply(
+      {
+        ...cur,
+        phase: 'NIGHT_REPORT',
+        round: {
+          ...cur.round!,
+          voting: null,
+          lastVote: { ...cur.round!.night!.lastOutcome!.vote!, needsRevote: false, nobodyOut: true },
+        },
+      },
+      { type: 'START_NIGHT', seed: seedFromNumber(99) },
+    );
+    expect(nextCycleBase.phase).toBe('NIGHT_INTRO');
+    expect(nextCycleBase.round!.night!.cycle).toBe(2);
+    expect(nextCycleBase.round!.clueOrder).not.toContain(civs[2]!);
+  });
+
+  it('drops a killed player from unified Nightfall tie pool cleanly', () => {
+    const s = enterNight(
+      startGame(
+        makePlayers(6),
+        nfConfig({
+          imposterCount: 1,
+          roles: { healer: true, detective: false, jester: false },
+        }),
+      ),
+    );
+    const imp = idsWithRole(s, 'imposter')[0]!;
+    const healer = idsWithRole(s, 'healer')[0]!;
+    const civs = idsWithRole(s, 'civilian');
+    // Tie between civs[0] and civs[1], AND Imposter kills civs[0].
+    const voteMap: Record<PlayerId, PlayerId> = {
+      [civs[0]!]: civs[1]!,
+      [civs[1]!]: civs[0]!,
+      [civs[2]!]: civs[0]!,
+      [civs[3]!]: civs[1]!,
+      [imp]: civs[2]!,
+      [healer]: civs[3]!,
+    };
+    let cur = s;
+    for (const actorId of cur.round!.night!.order) {
+      const role = cur.round!.setup.roles[actorId]!;
+      const voteTargetId = voteMap[actorId]!;
+      const action =
+        role === 'imposter'
+          ? ({ kind: 'eliminate', targetId: civs[0]!, voteTargetId } as const)
+          : role === 'healer'
+            ? ({ kind: 'protect', targetId: civs[3]!, voteTargetId } as const)
+            : ({ kind: 'watch', voteTargetId } as const);
+      cur = apply(cur, { type: 'SUBMIT_NIGHT_ACTION', actorId, action });
+    }
+    cur = apply(cur, { type: 'RESOLVE_NIGHT' });
+    // civs[0] was killed, so only civs[1] remained in tied pool -> resolved to nobodyOut, no dead revote!
+    expect(cur.round!.night!.lastOutcome!.vote?.needsRevote).toBe(false);
+    expect(cur.round!.night!.lastOutcome!.vote?.nobodyOut).toBe(true);
+    expect(cur.round!.night!.lastOutcome!.vote?.tied).toEqual([]);
+    expect(cur.round!.night!.lastOutcome!.reports).toEqual([{ playerId: civs[0]!, role: 'civilian' }]);
   });
 });

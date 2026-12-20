@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
 import { AppState, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -204,8 +203,6 @@ function VoterTurn({
         ? t('vote.lockMany', { count: picks })
         : t('vote.pickMore_other', { count: picks - picked.length });
   const twoCols = targets.length > 6;
-  const mark = (on: boolean) =>
-    picks === 1 ? (on ? 'radio-button-on' : 'radio-button-off') : on ? 'checkbox' : 'square-outline';
 
   return (
     <View style={styles.root}>
@@ -249,15 +246,22 @@ function VoterTurn({
                   },
                 ]}
               >
-                <Ionicons name={mark(isSel)} size={22} color={isSel ? p.danger : p.textFaint} />
                 <AppText variant="heading" numberOfLines={2} style={styles.targetName}>
                   {pl.name}
                 </AppText>
-                {isSel && !twoCols ? (
-                  <AppText variant="caption" tone="danger" style={styles.selectedTag}>
-                    {t('vote.selected')}
+                <View
+                  style={[
+                    styles.actionPill,
+                    {
+                      backgroundColor: isSel ? p.danger : p.surfaceHigh,
+                      borderColor: isSel ? p.danger : p.border,
+                    },
+                  ]}
+                >
+                  <AppText variant="caption" style={{ color: isSel ? '#FFFFFF' : p.text, fontWeight: '700' }}>
+                    {isSel ? `${t('vote.actionVoted')} ✓` : t('vote.actionVote')}
                   </AppText>
-                ) : null}
+                </View>
               </Pressable>
             );
           })}
@@ -282,15 +286,23 @@ function VoterTurn({
                 },
               ]}
             >
-              <Ionicons
-                name={abstaining ? 'radio-button-on' : 'radio-button-off'}
-                size={22}
-                color={abstaining ? p.text : p.textFaint}
-              />
               <View style={styles.targetName}>
                 <AppText variant="heading">{t('vote.abstain')}</AppText>
                 <AppText variant="caption" tone="muted">
                   {t('vote.abstainHint')}
+                </AppText>
+              </View>
+              <View
+                style={[
+                  styles.actionPill,
+                  {
+                    backgroundColor: abstaining ? p.textMuted : p.surfaceHigh,
+                    borderColor: abstaining ? p.textMuted : p.border,
+                  },
+                ]}
+              >
+                <AppText variant="caption" style={{ color: abstaining ? '#FFFFFF' : p.text, fontWeight: '700' }}>
+                  {abstaining ? `${t('vote.abstain')} ✓` : t('vote.abstain')}
                 </AppText>
               </View>
             </Pressable>
@@ -336,5 +348,12 @@ const styles = StyleSheet.create({
   targetName: { flex: 1 },
   abstain: { borderStyle: 'dashed' },
   abstainWide: { flexBasis: '100%' },
-  selectedTag: { fontWeight: '800' },
+  actionPill: {
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    paddingHorizontal: SPACE.md,
+    paddingVertical: 6,
+    minWidth: 74,
+    alignItems: 'center',
+  },
 });

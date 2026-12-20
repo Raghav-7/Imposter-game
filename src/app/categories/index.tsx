@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { Pressable, Share, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, Share, StyleSheet, View } from 'react-native';
 
 import { AppText } from '../../components/AppText';
 import { Button } from '../../components/Button';
@@ -40,9 +41,23 @@ export default function CategoriesScreen() {
   };
 
   const exportCsvTemplate = async () => {
+    const csv = buildCsvTemplate(custom);
     try {
+      if (Platform.OS === 'web' && typeof document !== 'undefined') {
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'imposter-party-words-template.csv';
+        a.click();
+        URL.revokeObjectURL(url);
+        toast(t('categories.csvCopied'));
+        return;
+      }
+      await Clipboard.setStringAsync(csv);
+      toast(t('categories.csvCopied'));
       await Share.share({
-        message: buildCsvTemplate(custom),
+        message: csv,
         title: t('categories.csvTemplateTitle'),
       });
     } catch {

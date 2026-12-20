@@ -203,13 +203,19 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
     case 'START_NIGHT': {
       if (!round || !MODES[state.config.mode].hasNightPhase) return state;
-      if (state.phase !== 'REVEAL_COMPLETE' && state.phase !== 'ELIMINATION' && state.phase !== 'VOTE_RESULT') {
+      if (
+        state.phase !== 'REVEAL_COMPLETE' &&
+        state.phase !== 'ELIMINATION' &&
+        state.phase !== 'VOTE_RESULT' &&
+        state.phase !== 'NIGHT_REPORT'
+      ) {
         return state;
       }
       if (state.phase !== 'REVEAL_COMPLETE' && getNextStep(state).kind !== 'continue') return state;
       const nextCycle = (round.night?.cycle ?? 0) + 1;
       return withRound(state, 'NIGHT_INTRO', {
         night: createNightState(round.alive, nextCycle, action.seed, round.night),
+        clueOrder: round.clueOrder.filter((id) => round.alive.includes(id)),
         lastVote: null,
         voting: null,
       });
@@ -324,10 +330,14 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     }
 
     case 'START_REVOTE': {
-      if (state.phase !== 'VOTE_RESULT' || !round?.lastVote?.needsRevote) return state;
-      // Only the tied players, for the places still open; anyone already out stays out.
+      if ((state.phase !== 'VOTE_RESULT' && state.phase !== 'NIGHT_REPORT') || !round?.lastVote?.needsRevote) {
+        return state;
+      }
+      // Only the tied players still alive, for the places still open; anyone already out stays out.
       const { tied, revotePicks, alreadyOut } = round.lastVote;
-      const voting = startVoting(round.alive, tied, state.config.allowAbstain, revotePicks, alreadyOut);
+      const livingTied = tied.filter((id) => round.alive.includes(id));
+      if (livingTied.length < 2) return state;
+      const voting = startVoting(round.alive, livingTied, state.config.allowAbstain, revotePicks, alreadyOut);
       return withRound(state, 'VOTING', { voting: { ...voting, isRevote: true }, lastVote: null });
     }
 

@@ -1,6 +1,6 @@
 import { customCategoriesStore } from '../../src/state/appData';
 import { applyBackup, parseBackup } from '../../src/state/backup';
-import { buildCsvTemplate, parseCsvCategories } from '../../src/state/csvBackup';
+import { buildCsvTemplate, parseCsvCategories, summarizeImport } from '../../src/state/csvBackup';
 
 describe('Excel CSV template export & import', () => {
   beforeEach(() => {
@@ -81,5 +81,47 @@ describe('Excel CSV template export & import', () => {
     expect(safeCsv).toContain("'=SUM(A1:A2)");
     expect(safeCsv).toContain("'+cmd");
     expect(safeCsv).toContain("'@evil");
+    // Re-importing formula-guarded cells strips the leading apostrophe cleanly.
+    expect(parseCsvCategories(safeCsv)?.categories[0]?.words).toEqual(['=SUM(A1:A2)', '+cmd', '@evil']);
+  });
+
+  it('supports direct Excel tab-paste, semicolon CSV, column-per-category sheets, # comments, and split preview', () => {
+    // 1. Tab-separated direct Excel copy-paste with reordered columns + comment row
+    const tsv = [
+      '# My game words',
+      'Category\tWord\tEmoji (Optional)',
+      'Road Trip\tToll Booth\t🚗',
+      'Road Trip\tHighway Chai\t',
+      'Kitchen\tPressure Cooker\t🍲',
+    ].join('\r\n');
+    const parsedTsv = parseCsvCategories(tsv);
+    expect(parsedTsv?.categories).toEqual([
+      { name: 'Road Trip', emoji: '🚗', words: ['Toll Booth', 'Highway Chai'] },
+      { name: 'Kitchen', emoji: '🍲', words: ['Pressure Cooker'] },
+    ]);
+
+    // 2. Semicolon-separated regional Excel CSV with header aliases
+    const semi = ['Topic;Item', 'Cricket;Yorker', 'Cricket;Googly'].join('\n');
+    expect(parseCsvCategories(semi)?.categories).toEqual([
+      { name: 'Cricket', emoji: '✨', words: ['Yorker', 'Googly'] },
+    ]);
+
+    // 3. Column-per-category Excel matrix (non-tech users put one category per column!)
+    const matrix = ['Office Jokes\tFamily Trips', 'Reply All\tExtra Suitcase', 'Standup\tRoadside Tea'].join('\n');
+    const parsedMatrix = parseCsvCategories(matrix);
+    expect(parsedMatrix?.categories).toEqual([
+      { name: 'Office Jokes', emoji: '✨', words: ['Reply All', 'Standup'] },
+      { name: 'Family Trips', emoji: '✨', words: ['Extra Suitcase', 'Roadside Tea'] },
+    ]);
+
+    // 4. Smart preview counts new vs updated categories and skipped duplicates
+    const summary = summarizeImport(parsedTsv!, [{ name: 'road trip', words: ['Toll Booth', 'Playlist'] }]);
+    expect(summary.newCategories).toBe(1);
+    expect(summary.updatedCategories).toBe(1);
+    expect(summary.totalAddedWords).toBe(2);
+    expect(summary.items).toEqual([
+      { name: 'Road Trip', emoji: '🚗', isNew: false, addedWords: 1, skippedDuplicates: 1, totalInFile: 2 },
+      { name: 'Kitchen', emoji: '🍲', isNew: true, addedWords: 1, skippedDuplicates: 0, totalInFile: 1 },
+    ]);
   });
 });

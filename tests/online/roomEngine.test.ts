@@ -298,4 +298,56 @@ describe('online room security & zero-leak projections', () => {
     expect(off.room.projectClientView(impOff)!.self.secret!.categoryHint).toBeNull();
     expect(off.room.projectClientView(civOff)!.self.secret!.word!.length).toBeGreaterThan(0);
   });
+
+  it('unified online Nightfall combines Vote + Role Action, hides individual ballots, and allows revote from NIGHT_REPORT', () => {
+    const { room, host, ids } = makeRoom(7, 'nightfall', 55, {
+      imposterCount: 1,
+      impostersSeeTeammates: true,
+      roles: { healer: true, detective: true, jester: false },
+    });
+    expect(room.handleCommand(host, { type: 'START_GAME' }).ok).toBe(true);
+    expect(room.handleCommand(host, { type: 'START_NIGHT' }).ok).toBe(true);
+    const imp = ids.find((id) => room.projectClientView(id)!.self.role === 'imposter')!;
+    const healer = ids.find((id) => room.projectClientView(id)!.self.role === 'healer')!;
+    const det = ids.find((id) => room.projectClientView(id)!.self.role === 'detective')!;
+    const civs = ids.filter((id) => room.projectClientView(id)!.self.role === 'civilian');
+
+    // Force a tie between civs[0] and civs[1], while imp targets civs[2] and healer saves civs[2]!
+    const voteMap: Record<string, string> = {
+      [civs[0]!]: civs[1]!,
+      [civs[1]!]: civs[0]!,
+      [civs[2]!]: civs[0]!,
+      [civs[3]!]: civs[1]!,
+      [imp]: civs[2]!,
+      [healer]: civs[3]!,
+      [det]: imp,
+    };
+    for (const id of ids) {
+      const role = room.projectClientView(id)!.self.role;
+      const voteTargetId = voteMap[id]!;
+      const action =
+        role === 'imposter'
+          ? ({ kind: 'eliminate', targetId: civs[2]!, voteTargetId } as const)
+          : role === 'healer'
+            ? ({ kind: 'protect', targetId: civs[2]!, voteTargetId } as const)
+            : role === 'detective'
+              ? ({ kind: 'investigate', targetId: imp, voteTargetId } as const)
+              : ({ kind: 'watch', voteTargetId } as const);
+      expect(room.handleCommand(id, { type: 'SUBMIT_NIGHT_ACTION', action }).ok).toBe(true);
+    }
+
+    const report = room.projectClientView(civs[0]!)!;
+    expect(report.phase).toBe('NIGHT_REPORT');
+    expect(report.nightStatus.lastOutcome!.blockedCount).toBe(1);
+    expect(report.nightStatus.lastOutcome!.reports).toEqual([]);
+    expect(report.nightStatus.lastOutcome!.vote?.needsRevote).toBe(true);
+    // Secret ballot privacy: individual votes map must NEVER leak in ClientView!
+    expect(report.nightStatus.lastOutcome!.vote?.votes).toEqual({});
+    // Host can start revote straight from NIGHT_REPORT!
+    expect(room.handleCommand(host, { type: 'START_REVOTE' }).ok).toBe(true);
+    const revote = room.projectClientView(civs[0]!)!;
+    expect(revote.phase).toBe('VOTING');
+    expect(revote.voteStatus.isRevote).toBe(true);
+    expect(revote.voteStatus.candidates.sort()).toEqual([civs[0]!, civs[1]!].sort());
+  });
 });

@@ -42,53 +42,72 @@ const JSON_HEADERS = {
   'Access-Control-Allow-Headers': 'Content-Type',
 };
 
+function errorJson(status: number, code: string, message: string): Response {
+  return new Response(JSON.stringify({ ok: false, code, message }), { status, headers: JSON_HEADERS });
+}
+
+function classifyDoError(err: unknown): Response {
+  const msg = err instanceof Error ? err.message : String(err ?? '');
+  if (/exceeded allowed volume|free tier|quota|rate limit/i.test(msg)) {
+    return errorJson(
+      503,
+      'SERVER_QUOTA',
+      'Online server reached its free daily limit. It resets at 5:30 AM IST (00:00 UTC). Offline mode still works!',
+    );
+  }
+  return errorJson(500, 'SERVER_ERROR', 'Online server error. Please try again in a moment.');
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: JSON_HEADERS });
-    const url = new URL(request.url);
+    try {
+      if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: JSON_HEADERS });
+      const url = new URL(request.url);
 
-    if (url.pathname === '/api/health') {
-      return new Response(JSON.stringify({ ok: true, service: 'imposter-party-online' }), { headers: JSON_HEADERS });
-    }
-
-    if (request.method === 'POST' && url.pathname === '/api/rooms') {
-      const code = generateRoomCode(defaultCryptoProvider());
-      const id = env.GAME_ROOMS.idFromName(code);
-      const stub = env.GAME_ROOMS.get(id);
-      return stub.fetch(new Request(`https://room.internal/create?code=${code}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: request.body,
-      }));
-    }
-
-    const joinMatch = url.pathname.match(/^\/api\/rooms\/([A-Z0-9]{6})\/join$/i);
-    if (request.method === 'POST' && joinMatch) {
-      const code = joinMatch[1]!.toUpperCase();
-      if (!isValidRoomCode(code)) {
-        return new Response(JSON.stringify({ ok: false, message: 'Invalid room code.' }), {
-          status: 400,
-          headers: JSON_HEADERS,
-        });
+      if (url.pathname === '/api/health') {
+        return new Response(JSON.stringify({ ok: true, service: 'imposter-party-online' }), { headers: JSON_HEADERS });
       }
-      const id = env.GAME_ROOMS.idFromName(code);
-      return env.GAME_ROOMS.get(id).fetch(
-        new Request(`https://room.internal/join?code=${code}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: request.body,
-        }),
-      );
-    }
 
-    if (url.pathname === '/ws') {
-      const code = (url.searchParams.get('room') ?? '').toUpperCase();
-      if (!isValidRoomCode(code)) return new Response('Invalid room code', { status: 400 });
-      const id = env.GAME_ROOMS.idFromName(code);
-      return env.GAME_ROOMS.get(id).fetch(request);
-    }
+      if (request.method === 'POST' && url.pathname === '/api/rooms') {
+        const code = generateRoomCode(defaultCryptoProvider());
+        const id = env.GAME_ROOMS.idFromName(code);
+        const stub = env.GAME_ROOMS.get(id);
+        return await stub.fetch(
+          new Request(`https://room.internal/create?code=${code}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: request.body,
+          }),
+        );
+      }
 
-    return new Response('Not found', { status: 404 });
+      const joinMatch = url.pathname.match(/^\/api\/rooms\/([A-Z0-9]{6})\/join$/i);
+      if (request.method === 'POST' && joinMatch) {
+        const code = joinMatch[1]!.toUpperCase();
+        if (!isValidRoomCode(code)) {
+          return errorJson(400, 'INVALID_CODE', 'Invalid room code.');
+        }
+        const id = env.GAME_ROOMS.idFromName(code);
+        return await env.GAME_ROOMS.get(id).fetch(
+          new Request(`https://room.internal/join?code=${code}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: request.body,
+          }),
+        );
+      }
+
+      if (url.pathname === '/ws') {
+        const code = (url.searchParams.get('room') ?? '').toUpperCase();
+        if (!isValidRoomCode(code)) return new Response('Invalid room code', { status: 400 });
+        const id = env.GAME_ROOMS.idFromName(code);
+        return await env.GAME_ROOMS.get(id).fetch(request);
+      }
+
+      return errorJson(404, 'NOT_FOUND', 'Not found');
+    } catch (err) {
+      return classifyDoError(err);
+    }
   },
 };
 
@@ -108,14 +127,23 @@ export class GameRoomDO {
   }
 
   private async persist(engine: RoomEngine) {
+    const now = Date.now();
     const snap = engine.serialize();
     await this.state.storage.put(ROOM_STORAGE_KEY, snap);
-    // Only schedule a short alarm when the host is disconnected; otherwise wake at room expiry.
+
+    // Schedule the short host-transfer alarm ONLY when:
+    //  1) host is disconnected,
+    //  2) at least one other connected player can take over host, and
+    //  3) the alarm timestamp is strictly in the future.
+    // Otherwise schedule only room expiry (never in the past!) to prevent infinite alarm loops.
     const host = snap.members.find((m) => m.id === snap.hostId);
-    const nextAlarm =
-      host && !host.connected && host.disconnectedAt !== null
-        ? Math.min(snap.expiresAt, host.disconnectedAt + HOST_DISCONNECT_GRACE_MS + 1_000)
-        : snap.expiresAt;
+    const hasConnectedSuccessor = snap.members.some((m) => m.id !== snap.hostId && m.connected);
+    const transferAt =
+      host && !host.connected && host.disconnectedAt !== null && hasConnectedSuccessor
+        ? host.disconnectedAt + HOST_DISCONNECT_GRACE_MS + 1_000
+        : null;
+    const expiryAt = Math.max(now + 60_000, snap.expiresAt);
+    const nextAlarm = transferAt !== null && transferAt > now ? Math.min(expiryAt, transferAt) : expiryAt;
     await this.state.storage.setAlarm(nextAlarm);
   }
 
@@ -147,7 +175,10 @@ export class GameRoomDO {
   }
 
   async alarm() {
-    if (!this.engine) return;
+    if (!this.engine) {
+      await this.state.storage.deleteAlarm();
+      return;
+    }
     if (this.engine.isExpired()) {
       for (const ws of this.state.getWebSockets()) {
         try {
@@ -157,6 +188,7 @@ export class GameRoomDO {
         }
       }
       await this.state.storage.deleteAll();
+      await this.state.storage.deleteAlarm();
       this.engine = null;
       return;
     }

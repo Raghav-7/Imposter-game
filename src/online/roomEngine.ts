@@ -238,7 +238,7 @@ export class RoomEngine {
       delete actions[playerId];
       nextRound = { ...nextRound, night: { ...nextRound.night, order, actions } };
       if (order.length > 0 && allNightActionsIn(nextRound.night!, alive)) {
-        const resolved = resolveNight(nextRound, this.game.config);
+        const resolved = resolveNight(nextRound, this.game.config, this.crypto.randomSeed());
         this.game = { ...this.game, phase: 'NIGHT_REPORT', round: resolved };
         return;
       }
@@ -475,6 +475,7 @@ export class RoomEngine {
         if (!MODES[this.config.mode].hasNightPhase) return err('BAD_MODE', 'Only in Nightfall.');
         const ok1 = this.dispatchLocal({ type: 'START_NIGHT', seed: this.crypto.randomSeed() });
         if (!ok1) return err('BAD_PHASE', 'Cannot start night.');
+        this.onlineVotes = {};
         this.dispatchLocal({ type: 'BEGIN_NIGHT_TURNS' });
         return { ok: true, broadcast: true };
       }
@@ -487,7 +488,7 @@ export class RoomEngine {
         if (nextRound === round) return err('INVALID_ACTION', 'Invalid or duplicate night action.');
         this.game = { ...this.game, round: nextRound };
         if (allNightActionsIn(nextRound.night!, nextRound.alive)) {
-          const resolved = resolveNight(nextRound, this.game.config);
+          const resolved = resolveNight(nextRound, this.game.config, this.crypto.randomSeed());
           this.game = { ...this.game, phase: 'NIGHT_REPORT', round: resolved };
         }
         return { ok: true, broadcast: true };
@@ -567,10 +568,16 @@ export class RoomEngine {
       case 'START_REVOTE': {
         if (!isHost) return err('HOST_ONLY', 'Host only.');
         const round = this.game.round;
-        if (this.game.phase !== 'VOTE_RESULT' || !round?.lastVote?.needsRevote)
+        if (
+          (this.game.phase !== 'VOTE_RESULT' && this.game.phase !== 'NIGHT_REPORT') ||
+          !round?.lastVote?.needsRevote
+        ) {
           return err('BAD_PHASE', 'No revote needed.');
+        }
         const { tied, revotePicks, alreadyOut } = round.lastVote;
-        const nextVoting = startVoting(round.alive, tied, this.game.config.allowAbstain, revotePicks, alreadyOut);
+        const livingTied = tied.filter((id) => round.alive.includes(id));
+        if (livingTied.length < 2) return err('BAD_PHASE', 'Not enough tied players alive.');
+        const nextVoting = startVoting(round.alive, livingTied, this.game.config.allowAbstain, revotePicks, alreadyOut);
         this.game = {
           ...this.game,
           phase: 'VOTING',
@@ -830,7 +837,14 @@ export class RoomEngine {
         active: this.game.phase === 'NIGHT_TURN' && night !== null,
         submittedCount: night ? Object.keys(night.actions).length : 0,
         totalActors: night ? night.order.length : 0,
-        lastOutcome: this.game.phase === 'NIGHT_REPORT' && night ? night.lastOutcome : null,
+        lastOutcome:
+          this.game.phase === 'NIGHT_REPORT' && night?.lastOutcome
+            ? {
+                ...night.lastOutcome,
+                // Keep individual ballots private even in unified Nightfall reports.
+                vote: night.lastOutcome.vote ? { ...night.lastOutcome.vote, votes: {} } : null,
+              }
+            : null,
       },
       guessStatus: {
         pendingGuesserId: guesserId,

@@ -37,26 +37,81 @@ export function TwistBanner({ state }: { state: GameState }) {
 /** REVEAL_COMPLETE */
 export function RevealCompletePhase({ state }: { state: GameState }) {
   const t = useT();
+  const p = usePalette();
   const nightfall = state.config.mode === 'nightfall';
+  const round = state.round!;
+  const starter = state.players.find((pl) => pl.id === round.clueOrder[0])?.name ?? '?';
+  const dirLabel = round.setup.direction === 'clockwise' ? t('simple.clockwise') : t('simple.anticlockwise');
+  const dirIcon = round.setup.direction === 'clockwise' ? 'refresh' : 'reload';
+
   return (
     <View style={styles.root}>
       <View style={styles.center}>
-        <PopIn>
-          <AppText style={styles.bigEmoji}>{nightfall ? '🌙' : '🤫'}</AppText>
-        </PopIn>
-        <AppText variant="display" align="center" accessibilityRole="header">
-          {t('complete.title')}
-        </AppText>
-        <AppText variant="body" tone="muted" align="center">
-          {nightfall ? t('night.readyBody') : t('complete.body')}
-        </AppText>
-        <TwistBanner state={state} />
+        {nightfall ? (
+          <>
+            <AppText variant="label" tone="muted" align="center">
+              {t('night.orderHeading')}
+            </AppText>
+            <Card tone="primary" style={styles.twists}>
+              <AppText variant="display" align="center" accessibilityRole="header">
+                {t('simple.starts', { name: starter })}
+              </AppText>
+              <View style={styles.orderDir}>
+                <Ionicons name={dirIcon} size={22} color={p.primary} />
+                <AppText variant="title" tone="primary">
+                  {dirLabel}
+                </AppText>
+              </View>
+            </Card>
+            <View style={styles.orderChips}>
+              {round.clueOrder.map((id, i) => {
+                const name = state.players.find((pl) => pl.id === id)?.name ?? '?';
+                return (
+                  <View
+                    key={id}
+                    style={[
+                      styles.orderChip,
+                      { backgroundColor: i === 0 ? p.primary : p.surfaceHigh, borderColor: p.border },
+                    ]}
+                  >
+                    <AppText variant="caption" style={{ color: i === 0 ? '#FFFFFF' : p.text, fontWeight: '700' }}>
+                      {`${i + 1}. ${name}`}
+                    </AppText>
+                  </View>
+                );
+              })}
+            </View>
+            <AppText variant="body" tone="muted" align="center">
+              {t('night.orderBody')}
+            </AppText>
+          </>
+        ) : (
+          <>
+            <PopIn>
+              <AppText style={styles.bigEmoji}>🤫</AppText>
+            </PopIn>
+            <AppText variant="display" align="center" accessibilityRole="header">
+              {t('complete.title')}
+            </AppText>
+            <AppText variant="body" tone="muted" align="center">
+              {t('complete.body')}
+            </AppText>
+            <TwistBanner state={state} />
+          </>
+        )}
       </View>
       <Button
         label={nightfall ? t('night.startFirstNight') : t('complete.start')}
-        icon={nightfall ? 'moon' : 'chatbubbles'}
+        icon={nightfall ? 'hand-left' : 'chatbubbles'}
         size="lg"
-        onPress={() => (nightfall ? startNight() : dispatch({ type: 'START_CLUES' }))}
+        onPress={() => {
+          if (nightfall) {
+            startNight();
+            dispatch({ type: 'BEGIN_NIGHT_TURNS' });
+          } else {
+            dispatch({ type: 'START_CLUES' });
+          }
+        }}
         testID={nightfall ? 'night-start' : 'clues-start'}
       />
     </View>
@@ -230,6 +285,14 @@ const styles = StyleSheet.create({
   centerInner: { alignItems: 'center', gap: SPACE.sm },
   bigEmoji: { fontSize: 64, lineHeight: 76, textAlign: 'center' },
   twists: { gap: 4, marginTop: SPACE.sm },
+  orderDir: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  orderChips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: SPACE.xs },
+  orderChip: {
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    paddingHorizontal: SPACE.sm + 2,
+    paddingVertical: 5,
+  },
   orderWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center' },
   chip: {
     flexDirection: 'row',

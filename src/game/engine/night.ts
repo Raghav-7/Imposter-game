@@ -1,6 +1,16 @@
 import { isHunted } from '../roles';
-import type { GameConfig, NightAction, NightOutcome, NightState, PlayerId, RoundState, Team } from '../types';
-import { createRng, type Seed, shuffle } from './rng';
+import { resolveVote, startVoting } from '../voting';
+import type {
+  GameConfig,
+  NightAction,
+  NightOutcome,
+  NightState,
+  PlayerId,
+  RoundState,
+  Team,
+  VoteOutcome,
+} from '../types';
+import { createRng, seedFromNumber, type Seed, shuffle } from './rng';
 
 /**
  * Pure Nightfall night-phase logic.
@@ -78,7 +88,7 @@ export function eligibleNightTargets(
 
 export function isValidNightAction(
   round: RoundState,
-  config: Pick<GameConfig, 'impostersSeeTeammates'>,
+  config: Pick<GameConfig, 'impostersSeeTeammates'> & { allowAbstain?: boolean },
   actorId: PlayerId,
   action: NightAction,
 ): boolean {
@@ -88,6 +98,15 @@ export function isValidNightAction(
   if (night.actions[actorId] !== undefined) return false;
   const role = round.setup.roles[actorId];
   if (!role) return false;
+
+  // Validate optional unified voteTargetId when provided (undefined = legacy vote-free callers).
+  if (action.voteTargetId !== undefined) {
+    if (action.voteTargetId === null) {
+      if (!config.allowAbstain) return false;
+    } else if (!round.alive.includes(action.voteTargetId) || action.voteTargetId === actorId) {
+      return false;
+    }
+  }
 
   if (role === 'imposter') {
     return action.kind === 'eliminate' && eligibleNightTargets(round, config, actorId).includes(action.targetId);
@@ -103,7 +122,7 @@ export function isValidNightAction(
 
 export function submitNightAction(
   round: RoundState,
-  config: Pick<GameConfig, 'impostersSeeTeammates'>,
+  config: Pick<GameConfig, 'impostersSeeTeammates'> & { allowAbstain?: boolean },
   actorId: PlayerId,
   action: NightAction,
   advanceTurn = true,
@@ -129,12 +148,40 @@ export function allNightActionsIn(night: NightState, alive: readonly PlayerId[])
  * Preserves the rule that an actor targeted by another attack still executes their
  * already-submitted action during this same night.
  */
-export function resolveNight(round: RoundState, config: Pick<GameConfig, 'impostersSeeTeammates'>): RoundState {
+export function resolveNight(
+  round: RoundState,
+  config: Pick<GameConfig, 'impostersSeeTeammates'> & { tieRule?: GameConfig['tieRule']; allowAbstain?: boolean },
+  seed?: Seed,
+): RoundState {
   const night = round.night;
   if (!night) return round;
 
   const roles = round.setup.roles;
   const aliveSet = new Set(round.alive);
+
+  // 0. Collect unified round votes (if any actor included voteTargetId).
+  const hasVotes = Object.values(night.actions).some((a) => a.voteTargetId !== undefined);
+  let voteOutcome: VoteOutcome | null = null;
+  let votedOut: PlayerId[] = [];
+  if (hasVotes) {
+    const voting = startVoting(round.alive, undefined, config.allowAbstain ?? false, 1);
+    const votes: Record<PlayerId, PlayerId[]> = {};
+    for (const actorId of round.alive) {
+      const a = night.actions[actorId];
+      if (!a || a.voteTargetId === undefined || a.voteTargetId === null) votes[actorId] = [];
+      else votes[actorId] = [a.voteTargetId];
+    }
+    voteOutcome = resolveVote(
+      { ...voting, votes, voterIndex: voting.voters.length },
+      config.tieRule ?? 'revote',
+      seed ?? seedFromNumber(night.cycle * 997 + round.alive.length),
+    );
+    if (!voteOutcome.needsRevote && !voteOutcome.nobodyOut) {
+      votedOut = voteOutcome.eliminated.filter((id) => aliveSet.has(id));
+    }
+  }
+  const votedOutSet = new Set(votedOut);
+  const voteReport = votedOut.map((playerId) => ({ playerId, role: roles[playerId] ?? 'civilian' }));
 
   // 1. Collect Healer protection from any living healer.
   let protectedId: PlayerId | null = null;
@@ -154,7 +201,8 @@ export function resolveNight(round: RoundState, config: Pick<GameConfig, 'impost
     if (!eligibleNightTargets(round, config, actorId).includes(action.targetId)) continue;
     if (action.targetId === protectedId) {
       blockedCount += 1;
-    } else {
+    } else if (!votedOutSet.has(action.targetId)) {
+      // If the same player is both voted out and killed, vote takes precedence (preserves Jester rule).
       targeted.add(action.targetId);
     }
   }
@@ -178,7 +226,16 @@ export function resolveNight(round: RoundState, config: Pick<GameConfig, 'impost
   }
 
   const nextVoteNum = round.eliminations.reduce((n, e) => Math.max(n, e.vote + 1), 0);
-  const newEliminations = reports.map((r) => ({
+  const voteEliminations = voteReport.map((r) => ({
+    playerId: r.playerId,
+    role: r.role,
+    votes: voteOutcome?.votes ?? {},
+    tieBrokenRandomly: voteOutcome?.tieBrokenRandomly ?? false,
+    vote: nextVoteNum,
+    outLoud: false,
+    night: false,
+  }));
+  const killEliminations = reports.map((r) => ({
     playerId: r.playerId,
     role: r.role,
     votes: {},
@@ -188,17 +245,30 @@ export function resolveNight(round: RoundState, config: Pick<GameConfig, 'impost
     night: true,
   }));
 
+  const removed = new Set([...votedOut, ...eliminated]);
+  // If a tied vote candidate was also killed by an Imposter tonight, drop them from the revote pool.
+  if (voteOutcome?.needsRevote) {
+    const livingTied = voteOutcome.tied.filter((id) => !removed.has(id));
+    if (livingTied.length <= 1) {
+      voteOutcome = { ...voteOutcome, tied: [], needsRevote: false, nobodyOut: true };
+    } else if (livingTied.length !== voteOutcome.tied.length) {
+      voteOutcome = { ...voteOutcome, tied: livingTied };
+    }
+  }
   const outcome: NightOutcome = {
     cycle: night.cycle,
     eliminated,
     blockedCount,
     reports,
+    vote: voteOutcome,
+    voteReport,
   };
 
   return {
     ...round,
-    alive: round.alive.filter((id) => !targeted.has(id)),
-    eliminations: [...round.eliminations, ...newEliminations],
+    alive: round.alive.filter((id) => !removed.has(id)),
+    eliminations: [...round.eliminations, ...voteEliminations, ...killEliminations],
+    lastVote: voteOutcome ?? round.lastVote,
     night: {
       ...night,
       actions: {},

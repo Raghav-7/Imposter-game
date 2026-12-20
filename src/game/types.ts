@@ -183,19 +183,23 @@ export interface Elimination {
 }
 
 export type NightAction =
-  | { kind: 'eliminate'; targetId: PlayerId }
-  | { kind: 'protect'; targetId: PlayerId }
-  | { kind: 'investigate'; targetId: PlayerId }
-  | { kind: 'watch' };
+  | { kind: 'eliminate'; targetId: PlayerId; voteTargetId?: PlayerId | null }
+  | { kind: 'protect'; targetId: PlayerId; voteTargetId?: PlayerId | null }
+  | { kind: 'investigate'; targetId: PlayerId; voteTargetId?: PlayerId | null }
+  | { kind: 'watch'; voteTargetId?: PlayerId | null };
 
 export interface NightOutcome {
   cycle: number;
-  /** Unique players eliminated this night (0, 1, 2, or 3). */
+  /** Unique players eliminated by Imposter kills this night. */
   eliminated: PlayerId[];
   /** Number of attacks blocked by the Healer (never reveals who was targeted or healed). */
   blockedCount: number;
-  /** Roles of players eliminated this night. */
+  /** Roles of players eliminated by Imposter kills this night. */
   reports: { playerId: PlayerId; role: RoleId }[];
+  /** Unified round vote outcome (null for legacy vote-free night tests). */
+  vote?: VoteOutcome | null;
+  /** Roles of players eliminated by voting in this unified round. */
+  voteReport?: { playerId: PlayerId; role: RoleId }[];
 }
 
 export interface NightState {

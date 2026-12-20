@@ -201,7 +201,12 @@ async function fetchJsonWithTimeout(url: string, init: RequestInit, timeoutMs = 
     try {
       data = text ? (JSON.parse(text) as Record<string, unknown>) : {};
     } catch {
-      data = { message: `Server returned non-JSON response (${res.status}).` };
+      data = {
+        message:
+          res.status === 500 || res.status === 503
+            ? 'Online server is temporarily unavailable. Offline mode still works.'
+            : `Server returned an unexpected response (${res.status}).`,
+      };
     }
     return { res, data };
   } finally {

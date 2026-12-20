@@ -18,7 +18,7 @@ export const TRANSITIONS: Readonly<Record<Phase, readonly Phase[]>> = {
   CLUE_PHASE: ['CLUE_PHASE', 'DISCUSSION', 'IDLE'],
   NIGHT_INTRO: ['NIGHT_TURN', 'IDLE'],
   NIGHT_TURN: ['NIGHT_TURN', 'NIGHT_REPORT', 'IDLE'],
-  NIGHT_REPORT: ['DISCUSSION', 'ROUND_RESULT', 'IDLE'],
+  NIGHT_REPORT: ['DISCUSSION', 'NIGHT_INTRO', 'VOTING', 'ROUND_RESULT', 'IDLE'],
   // Full game with voting off ends on the answer screen instead of a vote; ELIMINATION = decided
   // out loud (also from REVEAL_COMPLETE).
   DISCUSSION: ['VOTING', 'ANSWER', 'ELIMINATION', 'IDLE'],

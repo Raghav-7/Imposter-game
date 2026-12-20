@@ -13,35 +13,67 @@ import { ROLES } from '../../game/roles';
 import type { GameState, NightAction, PlayerId } from '../../game/types';
 import { haptic } from '../../haptics';
 import { useT } from '../../localization';
-import { dispatch } from '../../state/gameStore';
+import { dispatch, startNight } from '../../state/gameStore';
 import { RADIUS, SPACE, TOUCH, usePalette } from '../../theme';
 import { TIMING } from '../../utils/timing';
 import { PassPhoneGate } from './PassPhoneGate';
 import { usePrivateScreen } from './privateScreen';
 
-/** NIGHT_INTRO: gathers the group before Nightfall's pass-the-phone night turns begin. */
+const AUTO_REVEAL_SECONDS = 5;
+
+/** NIGHT_INTRO: shows speaking order for the cycle before unified Vote + Role turns begin. */
 export function NightIntroPhase({ state }: { state: GameState }) {
   const t = useT();
-  const night = state.round!.night!;
+  const p = usePalette();
+  const round = state.round!;
+  const night = round.night!;
+  const order = round.clueOrder.filter((id) => round.alive.includes(id));
+  const starter = state.players.find((pl) => pl.id === order[0])?.name ?? '?';
+  const dirLabel = round.setup.direction === 'clockwise' ? t('simple.clockwise') : t('simple.anticlockwise');
+  const dirIcon = round.setup.direction === 'clockwise' ? 'refresh' : 'reload';
+
   return (
     <View style={styles.root}>
       <View style={styles.center}>
-        <PopIn>
-          <AppText style={styles.bigEmoji}>🌙</AppText>
-        </PopIn>
         <AppText variant="label" tone="muted" align="center">
           {t('night.cycle', { cycle: night.cycle })}
         </AppText>
-        <AppText variant="display" align="center" accessibilityRole="header" testID="night-intro-title">
-          {t('night.introTitle')}
-        </AppText>
+        <Card tone="primary" style={styles.orderCard}>
+          <AppText variant="display" align="center" accessibilityRole="header" testID="night-intro-title">
+            {t('simple.starts', { name: starter })}
+          </AppText>
+          <View style={styles.orderDir}>
+            <Ionicons name={dirIcon} size={20} color={p.primary} />
+            <AppText variant="title" tone="primary">
+              {dirLabel}
+            </AppText>
+          </View>
+        </Card>
+        <View style={styles.orderChips}>
+          {order.map((id, i) => {
+            const name = state.players.find((pl) => pl.id === id)?.name ?? '?';
+            return (
+              <View
+                key={id}
+                style={[
+                  styles.orderChip,
+                  { backgroundColor: i === 0 ? p.primary : p.surfaceHigh, borderColor: p.border },
+                ]}
+              >
+                <AppText variant="caption" style={{ color: i === 0 ? '#FFFFFF' : p.text, fontWeight: '700' }}>
+                  {`${i + 1}. ${name}`}
+                </AppText>
+              </View>
+            );
+          })}
+        </View>
         <AppText variant="body" tone="muted" align="center" style={styles.body}>
           {t('night.introBody')}
         </AppText>
       </View>
       <Button
         label={t('night.beginTurns')}
-        icon="moon"
+        icon="hand-left"
         size="xl"
         haptics="confirm"
         onPress={() => dispatch({ type: 'BEGIN_NIGHT_TURNS' })}
@@ -52,9 +84,9 @@ export function NightIntroPhase({ state }: { state: GameState }) {
 }
 
 /**
- * NIGHT_TURN: private pass-the-phone night action for every living player.
- * Civilians and Jesters receive a harmless "Keep watch" screen so turn count
- * and timing never leak who has a night role.
+ * NIGHT_TURN: ONE unified private pass-the-phone turn per living player.
+ * Everyone casts a Vote right beside player names; Imposters also tap Kill,
+ * Healers also tap Save, and Detectives also tap Check.
  */
 export function NightTurnPhase({ state }: { state: GameState }) {
   const t = useT();
@@ -88,7 +120,7 @@ export function NightTurnPhase({ state }: { state: GameState }) {
         {progress}
         <View style={styles.center}>
           <PopIn>
-            <AppText style={styles.bigEmoji}>🌅</AppText>
+            <AppText style={styles.bigEmoji}>🗳️</AppText>
           </PopIn>
           <AppText variant="display" align="center">
             {t('night.allIn')}
@@ -99,7 +131,7 @@ export function NightTurnPhase({ state }: { state: GameState }) {
         </View>
         <Button
           label={t('night.wakeUp')}
-          icon="sunny"
+          icon="sparkles"
           size="xl"
           haptics="reveal"
           onPress={() => dispatch({ type: 'RESOLVE_NIGHT' })}
@@ -139,19 +171,25 @@ function NightActorTurn({
   const night = round.night!;
   const role = round.setup.roles[actor.id] ?? 'civilian';
   const [open, setOpen] = useState(false);
-  const [selected, setSelected] = useState<PlayerId | null>(null);
+  const [votePick, setVotePick] = useState<PlayerId | null>(null);
+  const [abstaining, setAbstaining] = useState(false);
+  const [actionPick, setActionPick] = useState<PlayerId | null>(null);
   const [justLocked, setJustLocked] = useState(showLocked && TIMING.voteLockedMs > 0);
 
   usePrivateScreen(open, () => {
     setOpen(false);
-    setSelected(null);
+    setVotePick(null);
+    setAbstaining(false);
+    setActionPick(null);
   });
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => {
       if (s !== 'active') {
         setOpen(false);
-        setSelected(null);
+        setVotePick(null);
+        setAbstaining(false);
+        setActionPick(null);
       }
     });
     return () => sub.remove();
@@ -190,7 +228,7 @@ function NightActorTurn({
           heading={t('reveal.passTo')}
           name={actor.name}
           note={t('reveal.lookAway')}
-          emoji="🌙"
+          emoji="🗳️"
           buttonLabel={t('night.ready', { name: actor.name })}
           resetKey={`${night.cycle}:${actor.id}`}
           onReady={() => setOpen(true)}
@@ -201,52 +239,59 @@ function NightActorTurn({
   }
 
   const nameOf = (id: PlayerId) => state.players.find((pl) => pl.id === id)?.name ?? '?';
-  const targets = eligibleNightTargets(round, state.config, actor.id);
-  const hasTarget = role === 'imposter' || role === 'healer' || role === 'detective';
+  const actionTargets = eligibleNightTargets(round, state.config, actor.id);
+  const hasRoleAction = role === 'imposter' || role === 'healer' || role === 'detective';
   const detHistory = role === 'detective' ? (night.detectiveResults[actor.id] ?? []) : [];
   const teammates =
     role === 'imposter' && state.config.impostersSeeTeammates
       ? round.alive.filter((id) => id !== actor.id && round.setup.roles[id] === 'imposter').map(nameOf)
       : [];
 
+  const voteReady = abstaining || votePick !== null;
+  const actionReady = !hasRoleAction || actionPick !== null;
+  const canLock = voteReady && actionReady;
+
   const submit = () => {
+    if (!canLock) return;
+    const voteTargetId: PlayerId | null = abstaining ? null : votePick;
     let action: NightAction;
     if (role === 'imposter') {
-      if (!selected) return;
-      action = { kind: 'eliminate', targetId: selected };
+      if (!actionPick) return;
+      action = { kind: 'eliminate', targetId: actionPick, voteTargetId };
     } else if (role === 'healer') {
-      if (!selected) return;
-      action = { kind: 'protect', targetId: selected };
+      if (!actionPick) return;
+      action = { kind: 'protect', targetId: actionPick, voteTargetId };
     } else if (role === 'detective') {
-      if (!selected) return;
-      action = { kind: 'investigate', targetId: selected };
+      if (!actionPick) return;
+      action = { kind: 'investigate', targetId: actionPick, voteTargetId };
     } else {
-      action = { kind: 'watch' };
+      action = { kind: 'watch', voteTargetId };
     }
     playSound('vote');
     haptic('confirm');
     dispatch({ type: 'SUBMIT_NIGHT_ACTION', actorId: actor.id, action });
   };
 
-  const heading =
+  const roleActionLabel =
+    role === 'imposter' ? t('night.btn.kill') : role === 'healer' ? t('night.btn.save') : t('night.btn.check');
+  const roleActionDoneLabel =
     role === 'imposter'
-      ? t('night.prompt.imposter')
+      ? `${t('night.btn.kill')} ✓`
       : role === 'healer'
-        ? t('night.prompt.healer')
-        : role === 'detective'
-          ? t('night.prompt.detective')
-          : t('night.prompt.watch');
+        ? `${t('night.btn.save')} ✓`
+        : `${t('night.btn.check')} ✓`;
+  const roleActionColor = role === 'imposter' ? p.danger : role === 'healer' ? p.success : p.primary;
 
   const desc =
     role === 'imposter'
       ? state.config.impostersSeeTeammates
-        ? t('night.desc.imposterAware')
-        : t('night.desc.imposterBlind')
+        ? t('night.unified.imposterAware')
+        : t('night.unified.imposterBlind')
       : role === 'healer'
-        ? t('night.desc.healer')
+        ? t('night.unified.healer')
         : role === 'detective'
-          ? t('night.desc.detective')
-          : t('night.desc.watch');
+          ? t('night.unified.detective')
+          : t('night.unified.civilian');
 
   return (
     <View style={styles.root}>
@@ -263,9 +308,6 @@ function NightActorTurn({
                   : role === 'jester'
                     ? t('role.jester.card')
                     : t('role.civilian.card')}
-          </AppText>
-          <AppText variant="title" align="center" accessibilityRole="header">
-            {heading}
           </AppText>
           <AppText variant="caption" tone="muted" align="center">
             {desc}
@@ -284,63 +326,137 @@ function NightActorTurn({
             </AppText>
             {detHistory.map((h, i) => (
               <AppText key={`${h.targetId}-${i}`} variant="bodyStrong" testID={`night-intel-${i}`}>
-                {nameOf(h.targetId)} — {h.isImposter ? t('night.resultImposter') : t('night.resultClean')}
+                {`${nameOf(h.targetId)} — ${h.isImposter ? t('night.resultImposter') : t('night.resultClean')}`}
               </AppText>
             ))}
           </Card>
         ) : null}
 
-        {hasTarget ? (
-          <ScrollView style={styles.listScroll} contentContainerStyle={styles.grid}>
-            {targets.map((id) => {
-              const name = nameOf(id);
-              const isSel = selected === id;
-              return (
-                <Pressable
-                  key={id}
-                  onPress={() => {
-                    haptic('select');
-                    setSelected(id);
-                  }}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: isSel }}
-                  accessibilityLabel={name}
-                  testID={`night-target-${name}`}
-                  style={[
-                    styles.target,
-                    {
-                      backgroundColor: isSel ? (role === 'imposter' ? p.dangerSoft : p.primarySoft) : p.surface,
-                      borderColor: isSel ? (role === 'imposter' ? p.danger : p.primary) : p.border,
-                    },
-                  ]}
-                >
-                  <Ionicons
-                    name={isSel ? 'radio-button-on' : 'radio-button-off'}
-                    size={22}
-                    color={isSel ? (role === 'imposter' ? p.danger : p.primary) : p.textFaint}
-                  />
-                  <AppText variant="heading" numberOfLines={1} style={styles.flex}>
-                    {name}
-                  </AppText>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        ) : (
-          <View style={styles.center}>
-            <AppText style={styles.bigEmoji}>🤫</AppText>
-            <AppText variant="body" tone="muted" align="center">
-              {t('night.watchNote')}
-            </AppText>
-          </View>
-        )}
+        <ScrollView style={styles.listScroll} contentContainerStyle={styles.grid} showsVerticalScrollIndicator={false}>
+          {round.alive.map((id) => {
+            const name = nameOf(id);
+            const isSelf = id === actor.id;
+            const canVote = !isSelf;
+            const canAct = hasRoleAction && actionTargets.includes(id);
+            if (!canVote && !canAct) return null;
+            const voted = votePick === id && !abstaining;
+            const acted = actionPick === id;
+
+            return (
+              <View
+                key={id}
+                style={[
+                  styles.target,
+                  {
+                    backgroundColor: acted || voted ? p.surfaceHigh : p.surface,
+                    borderColor: acted ? roleActionColor : voted ? p.danger : p.border,
+                  },
+                ]}
+              >
+                <AppText variant="heading" numberOfLines={1} style={styles.flex}>
+                  {isSelf ? `${name} (${t('common.you')})` : name}
+                </AppText>
+                <View style={styles.btnRow}>
+                  {canVote ? (
+                    <Pressable
+                      onPress={() => {
+                        haptic('select');
+                        setAbstaining(false);
+                        setVotePick(id);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: voted }}
+                      accessibilityLabel={`${t('vote.actionVote')} ${name}`}
+                      testID={`night-vote-${name}`}
+                      style={[
+                        styles.actionBtn,
+                        {
+                          backgroundColor: voted ? p.danger : p.surface,
+                          borderColor: voted ? p.danger : p.border,
+                        },
+                      ]}
+                    >
+                      <AppText variant="caption" style={{ color: voted ? '#FFFFFF' : p.text, fontWeight: '700' }}>
+                        {voted ? `${t('vote.actionVoted')} ✓` : t('vote.actionVote')}
+                      </AppText>
+                    </Pressable>
+                  ) : null}
+                  {canAct ? (
+                    <Pressable
+                      onPress={() => {
+                        haptic('select');
+                        setActionPick(id);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: acted }}
+                      accessibilityLabel={`${roleActionLabel} ${name}`}
+                      testID={`night-target-${name}`}
+                      style={[
+                        styles.actionBtn,
+                        {
+                          backgroundColor: acted ? roleActionColor : p.surface,
+                          borderColor: acted ? roleActionColor : roleActionColor + '88',
+                        },
+                      ]}
+                    >
+                      <AppText
+                        variant="caption"
+                        style={{ color: acted ? '#FFFFFF' : roleActionColor, fontWeight: '700' }}
+                      >
+                        {acted ? roleActionDoneLabel : roleActionLabel}
+                      </AppText>
+                    </Pressable>
+                  ) : null}
+                </View>
+              </View>
+            );
+          })}
+
+          {state.config.allowAbstain ? (
+            <Pressable
+              onPress={() => {
+                haptic('select');
+                setVotePick(null);
+                setAbstaining(true);
+              }}
+              accessibilityRole="button"
+              accessibilityState={{ selected: abstaining }}
+              testID="night-abstain"
+              style={[
+                styles.target,
+                styles.abstainRow,
+                {
+                  backgroundColor: abstaining ? p.surfaceHigh : 'transparent',
+                  borderColor: abstaining ? p.textMuted : p.border,
+                },
+              ]}
+            >
+              <AppText variant="heading" style={styles.flex}>
+                {t('vote.abstain')}
+              </AppText>
+              <View
+                style={[
+                  styles.actionBtn,
+                  {
+                    backgroundColor: abstaining ? p.textMuted : p.surface,
+                    borderColor: abstaining ? p.textMuted : p.border,
+                  },
+                ]}
+              >
+                <AppText variant="caption" style={{ color: abstaining ? '#FFFFFF' : p.text, fontWeight: '700' }}>
+                  {abstaining ? `${t('vote.abstain')} ✓` : t('vote.abstain')}
+                </AppText>
+              </View>
+            </Pressable>
+          ) : null}
+        </ScrollView>
       </FadeIn>
 
       <Button
-        label={hasTarget ? t('night.confirmAction') : t('night.doneWatch')}
+        label={canLock ? t('night.confirmAction') : t('night.pickRequired')}
         icon="lock-closed"
-        variant={role === 'imposter' ? 'danger' : 'primary'}
-        disabled={hasTarget && !selected}
+        variant={canLock && role === 'imposter' ? 'danger' : 'primary'}
+        disabled={!canLock}
         onPress={submit}
         cooldownMs={900}
         testID="night-submit"
@@ -349,77 +465,199 @@ function NightActorTurn({
   );
 }
 
-/** NIGHT_REPORT: morning announcement after simultaneous night resolution. */
+/**
+ * NIGHT_REPORT: shows each player's votes immediately, counts down 5 seconds
+ * automatically (or tap "Reveal now"), then unveils the full result:
+ * voted-out player + role, tie/revote, killed player + role, or Healer save!
+ */
 export function NightReportPhase({ state }: { state: GameState }) {
   const t = useT();
+  const p = usePalette();
   const outcome = state.round!.night!.lastOutcome!;
   const nameOf = (id: PlayerId) => state.players.find((pl) => pl.id === id)?.name ?? '?';
   const step = getNextStep(state);
-  const noneDied = outcome.reports.length === 0;
+  const vote = outcome.vote ?? null;
+  const voteReport = outcome.voteReport ?? [];
+  const saved = outcome.blockedCount > 0;
+  const noneKilled = outcome.reports.length === 0;
+  const [countdown, setCountdown] = useState(vote ? AUTO_REVEAL_SECONDS : 0);
+  const revealed = countdown <= 0;
 
   useEffect(() => {
-    playSound(noneDied ? 'win' : 'imposter');
-    haptic(noneDied ? 'success' : 'error');
-  }, [noneDied]);
+    if (!revealed) return;
+    playSound(noneKilled && voteReport.length === 0 ? 'win' : 'imposter');
+    haptic(noneKilled && voteReport.length === 0 ? 'success' : 'error');
+  }, [revealed, noneKilled, voteReport.length]);
+
+  useEffect(() => {
+    if (revealed) return;
+    const id = setTimeout(() => setCountdown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearTimeout(id);
+  }, [revealed, countdown]);
+
+  const maxVotes = vote ? Math.max(1, ...Object.values(vote.tally.counts)) : 1;
 
   return (
     <View style={styles.root}>
-      {noneDied ? <Confetti emojis={['🌅', '🛡️', '✨']} /> : null}
-      <View style={styles.center}>
-        <PopIn>
-          <AppText style={styles.bigEmoji}>{noneDied ? '🌅' : '💀'}</AppText>
-        </PopIn>
+      {revealed && noneKilled && saved ? <Confetti emojis={['🛡️', '✨', '🎉']} /> : null}
+      <ScrollView contentContainerStyle={styles.reportScroll} showsVerticalScrollIndicator={false}>
         <AppText variant="label" tone="muted" align="center">
           {t('night.reportTitle', { cycle: outcome.cycle })}
         </AppText>
-        {noneDied ? (
-          <>
-            <AppText variant="display" align="center" tone="success" testID="night-report-safe">
-              {t('night.nobodyEliminated')}
+
+        {vote ? (
+          <Card style={styles.tallyCard}>
+            <AppText variant="label" tone="muted">
+              {t('night.voteCountsTitle')}
             </AppText>
+            {Object.entries(vote.tally.counts)
+              .sort(([, a], [, b]) => b - a)
+              .map(([id, count]) => (
+                <View key={id} style={styles.barWrap}>
+                  <View style={styles.barHead}>
+                    <AppText variant="bodyStrong" style={styles.flex} numberOfLines={1}>
+                      {nameOf(id)}
+                    </AppText>
+                    <AppText variant="bodyStrong" tone={count > 0 ? 'danger' : 'muted'}>
+                      {count}
+                    </AppText>
+                  </View>
+                  <View style={[styles.barTrack, { backgroundColor: p.surfaceHigh }]}>
+                    <View
+                      style={[
+                        styles.barFill,
+                        {
+                          width: `${Math.round((count / maxVotes) * 100)}%`,
+                          backgroundColor: count > 0 ? p.danger : p.border,
+                        },
+                      ]}
+                    />
+                  </View>
+                </View>
+              ))}
+            <AppText variant="caption" tone="muted">
+              {vote.tally.abstained === 1
+                ? t('result.abstained_one', { count: vote.tally.abstained })
+                : t('result.abstained_other', { count: vote.tally.abstained })}
+            </AppText>
+          </Card>
+        ) : null}
+
+        {!revealed ? (
+          <View style={styles.countdownWrap}>
+            <PopIn>
+              <AppText variant="hero" align="center" tone="primary" testID="night-countdown">
+                {`${countdown}`}
+              </AppText>
+            </PopIn>
             <AppText variant="body" tone="muted" align="center">
-              {t('night.nobodyEliminatedBody')}
+              {t('night.revealingIn', { seconds: countdown })}
             </AppText>
-          </>
+            <Button
+              label={t('night.revealNow')}
+              variant="ghost"
+              size="md"
+              onPress={() => setCountdown(0)}
+              testID="night-reveal-now"
+            />
+          </View>
         ) : (
-          <View style={styles.reportList}>
-            <AppText variant="title" align="center" testID="night-report-deaths">
-              {t('night.eliminatedHeading_other', { count: outcome.reports.length })}
-            </AppText>
-            {outcome.reports.map((r) => (
-              <Card key={r.playerId} tone="danger" style={styles.reportRow}>
-                <AppText style={styles.reportEmoji}>{ROLES[r.role].emoji}</AppText>
+          <FadeIn style={styles.reportList}>
+            {vote?.needsRevote ? (
+              <Card tone="warning" style={styles.reportRow}>
+                <AppText style={styles.reportEmoji}>⚖️</AppText>
                 <View style={styles.flex}>
-                  <AppText variant="heading" numberOfLines={1}>
-                    {nameOf(r.playerId)}
-                  </AppText>
+                  <AppText variant="heading">{t('result.tie')}</AppText>
                   <AppText variant="caption" tone="muted">
-                    {t(`role.${r.role}` as const)}
+                    {t('result.tieBody', { names: vote.tied.map(nameOf).join(' & ') })}
                   </AppText>
                 </View>
               </Card>
-            ))}
-          </View>
-        )}
-      </View>
+            ) : voteReport.length > 0 ? (
+              voteReport.map((r) => (
+                <Card key={`v-${r.playerId}`} tone="danger" style={styles.reportRow}>
+                  <AppText style={styles.reportEmoji}>{ROLES[r.role].emoji}</AppText>
+                  <View style={styles.flex}>
+                    <AppText variant="heading" numberOfLines={1}>
+                      {t('result.out', { name: nameOf(r.playerId) })}
+                    </AppText>
+                    <AppText variant="caption" tone="muted">
+                      {t(`role.${r.role}` as const)}
+                    </AppText>
+                  </View>
+                </Card>
+              ))
+            ) : vote?.nobodyOut ? (
+              <Card style={styles.reportRow}>
+                <AppText style={styles.reportEmoji}>🤷</AppText>
+                <AppText variant="heading" style={styles.flex}>
+                  {t('result.nobodyOut')}
+                </AppText>
+              </Card>
+            ) : null}
 
-      {step.kind === 'result' ? (
-        <Button
-          label={t('elim.seeResults')}
-          icon="trophy"
-          size="lg"
-          onPress={() => dispatch({ type: 'FINISH_ROUND' })}
-          testID="night-report-results"
-        />
-      ) : (
-        <Button
-          label={t('night.startDiscussion')}
-          icon="people"
-          size="lg"
-          onPress={() => dispatch({ type: 'ACK_NIGHT_REPORT' })}
-          testID="night-report-discuss"
-        />
-      )}
+            {outcome.reports.length > 0
+              ? outcome.reports.map((r) => (
+                  <Card key={`k-${r.playerId}`} tone="danger" style={styles.reportRow}>
+                    <AppText style={styles.reportEmoji}>🗡️</AppText>
+                    <View style={styles.flex}>
+                      <AppText variant="heading" numberOfLines={1}>
+                        {t('night.killedLine', { name: nameOf(r.playerId) })}
+                      </AppText>
+                      <AppText variant="caption" tone="muted">
+                        {t(`role.${r.role}` as const)}
+                      </AppText>
+                    </View>
+                  </Card>
+                ))
+              : null}
+
+            {saved ? (
+              <Card tone="primary" style={styles.reportRow}>
+                <AppText style={styles.reportEmoji}>🛡️</AppText>
+                <AppText variant="heading" style={styles.flex} testID="night-report-saved">
+                  {t('night.playerSaved')}
+                </AppText>
+              </Card>
+            ) : noneKilled ? (
+              <Card style={styles.reportRow}>
+                <AppText style={styles.reportEmoji}>🌅</AppText>
+                <AppText variant="heading" style={styles.flex} testID="night-report-safe">
+                  {t('night.nobodyEliminated')}
+                </AppText>
+              </Card>
+            ) : null}
+          </FadeIn>
+        )}
+      </ScrollView>
+
+      {revealed ? (
+        step.kind === 'result' ? (
+          <Button
+            label={t('elim.seeResults')}
+            icon="trophy"
+            size="lg"
+            onPress={() => dispatch({ type: 'FINISH_ROUND' })}
+            testID="night-report-results"
+          />
+        ) : vote?.needsRevote ? (
+          <Button
+            label={t('result.revote')}
+            icon="refresh"
+            size="lg"
+            onPress={() => dispatch({ type: 'START_REVOTE' })}
+            testID="night-report-revote"
+          />
+        ) : (
+          <Button
+            label={t('night.nextNight')}
+            icon="play"
+            size="lg"
+            onPress={() => startNight()}
+            testID="night-report-next"
+          />
+        )
+      ) : null}
     </View>
   );
 }
@@ -429,25 +667,53 @@ const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: SPACE.md },
   bigEmoji: { fontSize: 68, lineHeight: 80 },
   body: { maxWidth: 340 },
+  orderCard: { alignSelf: 'stretch', gap: SPACE.xs, alignItems: 'center' },
+  orderDir: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  orderChips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: SPACE.xs },
+  orderChip: {
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    paddingHorizontal: SPACE.sm + 2,
+    paddingVertical: 5,
+  },
   progressWrap: { gap: 6 },
   dots: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 5 },
   dot: { width: 10, height: 10, borderRadius: 5 },
-  turnBody: { flex: 1, gap: SPACE.md, minHeight: 0 },
-  turnHead: { gap: SPACE.xs },
+  turnBody: { flex: 1, gap: SPACE.sm, minHeight: 0 },
+  turnHead: { gap: 2 },
   intelCard: { gap: 4, paddingVertical: SPACE.sm },
   listScroll: { flex: 1 },
-  grid: { gap: SPACE.sm },
+  grid: { gap: 6, paddingBottom: SPACE.xs },
   target: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACE.md,
-    minHeight: TOUCH + 8,
+    gap: SPACE.sm,
+    minHeight: TOUCH + 2,
     borderRadius: RADIUS.md,
     borderWidth: 2,
-    paddingHorizontal: SPACE.lg,
+    paddingHorizontal: SPACE.md,
+    paddingVertical: 6,
   },
-  reportList: { width: '100%', gap: SPACE.sm },
-  reportRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.sm },
-  reportEmoji: { fontSize: 28, lineHeight: 34 },
+  abstainRow: { borderStyle: 'dashed' },
+  btnRow: { flexDirection: 'row', gap: SPACE.xs },
+  actionBtn: {
+    borderRadius: RADIUS.pill,
+    borderWidth: 1.5,
+    paddingHorizontal: SPACE.md,
+    paddingVertical: 7,
+    minWidth: 64,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  reportScroll: { gap: SPACE.sm, paddingBottom: SPACE.xs },
+  tallyCard: { gap: 6, paddingVertical: SPACE.sm },
+  barWrap: { gap: 3 },
+  barHead: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm },
+  barTrack: { height: 8, borderRadius: 4, overflow: 'hidden' },
+  barFill: { height: '100%', borderRadius: 4 },
+  countdownWrap: { alignItems: 'center', gap: SPACE.xs, paddingVertical: SPACE.sm },
+  reportList: { width: '100%', gap: SPACE.xs },
+  reportRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingVertical: SPACE.xs + 2 },
+  reportEmoji: { fontSize: 26, lineHeight: 32 },
   flex: { flex: 1 },
 });
