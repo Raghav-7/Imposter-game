@@ -209,7 +209,7 @@ export const hi: Dictionary = {
   'categories.export': 'Excel एक्सपोर्ट',
   'categories.import': 'Excel / TXT अपलोड',
   'categories.csvTemplate': 'Excel टेम्पलेट डाउनलोड करें',
-  'categories.txtTemplate': 'TXT टेम्पलेट डाउनलोड करें',
+  'categories.txtTemplate': 'TXT टेम्पलेट',
   'categories.csvTemplateTitle': 'Imposter Party Excel टेम्पलेट',
   'categories.txtTemplateTitle': 'Imposter Party TXT शब्द सूची',
   'categories.csvCopied': 'टेम्पलेट तैयार है! Excel या Google Sheets में खोलें या सेव करें।',

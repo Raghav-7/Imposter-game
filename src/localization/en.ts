@@ -237,7 +237,7 @@ export const en = {
   'categories.export': 'Export Excel',
   'categories.import': 'Upload Excel / TXT',
   'categories.csvTemplate': 'Download Excel template',
-  'categories.txtTemplate': 'Download TXT template',
+  'categories.txtTemplate': 'TXT template',
   'categories.csvTemplateTitle': 'Imposter Party Excel template',
   'categories.txtTemplateTitle': 'Imposter Party TXT word list',
   'categories.csvCopied': 'Template ready! Save or open it in Excel / Google Sheets.',

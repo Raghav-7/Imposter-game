@@ -79,10 +79,10 @@ export default function HomeScreen() {
   if (!settings.onboardingDone) return <Redirect href="/onboarding" />;
 
   const tiles = [
-    { key: 'rules', icon: 'book' as const, label: t('home.rules'), path: '/rules' as const },
-    { key: 'categories', icon: 'grid' as const, label: t('home.categories'), path: '/categories' as const },
-    { key: 'stats', icon: 'stats-chart' as const, label: t('home.stats'), path: '/stats' as const },
-    { key: 'settings', icon: 'settings' as const, label: t('home.settings'), path: '/settings' as const },
+    { key: 'rules', emoji: '📖', bg: '#FFD166', label: t('home.rules'), path: '/rules' as const },
+    { key: 'categories', emoji: '🗂️', bg: '#06D6A0', label: t('home.categories'), path: '/categories' as const },
+    { key: 'stats', emoji: '📊', bg: '#C77DFF', label: t('home.stats'), path: '/stats' as const },
+    { key: 'settings', emoji: '⚙️', bg: '#FF4D6D', label: t('home.settings'), path: '/settings' as const },
   ];
 
   return (
@@ -181,9 +181,12 @@ export default function HomeScreen() {
             style={({ pressed }) => [
               styles.tile,
               { backgroundColor: pressed ? p.surfaceHigh : p.surface, borderColor: p.border },
+              p.scheme === 'light' ? styles.paperShadow : null,
             ]}
           >
-            <Ionicons name={tile.icon} size={24} color={p.scheme === 'dark' ? '#A894FF' : p.primary} />
+            <View style={[styles.tileBadge, { backgroundColor: tile.bg, borderColor: p.border }]}>
+              <AppText style={styles.tileEmoji}>{tile.emoji}</AppText>
+            </View>
             <AppText variant="bodyStrong" numberOfLines={1} adjustsFontSizeToFit>
               {tile.label}
             </AppText>
@@ -227,13 +230,29 @@ const styles = StyleSheet.create({
   tile: {
     flexBasis: '46%',
     flexGrow: 1,
-    minHeight: 74,
+    minHeight: 88,
     borderRadius: RADIUS.lg,
-    borderWidth: 1,
+    borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 8,
     padding: SPACE.md,
+  },
+  tileBadge: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tileEmoji: { fontSize: 18, lineHeight: 22 },
+  paperShadow: {
+    elevation: 4,
+    shadowColor: '#1E1926',
+    shadowOffset: { width: 3, height: 3 },
+    shadowOpacity: 1,
+    shadowRadius: 0,
   },
   resume: { gap: SPACE.sm },
   resumeRow: { flexDirection: 'row', gap: SPACE.sm, marginTop: SPACE.xs },

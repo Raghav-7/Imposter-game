@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Imposter Party — 3 Visual Directions (2 Pages Each)</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: #0B0A10;
+    color: #F4F1EA;
+    line-height: 1.45;
+    padding-bottom: 80px;
+  }
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: rgba(11, 10, 16, 0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    padding: 16px 24px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  header h1 { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
+  header p { font-size: 13px; color: #9E99AD; }
+  nav { display: flex; gap: 8px; flex-wrap: wrap; }
+  nav a {
+    text-decoration: none;
+    color: #E8E3F2;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: #1B1826;
+    border: 1px solid rgba(255,255,255,0.1);
+    transition: transform .12s, background .12s;
+  }
+  nav a:hover { background: #2A253A; transform: translateY(-1px); }
+
+  .container { max-width: 1120px; margin: 0 auto; padding: 36px 20px; display: flex; flex-direction: column; gap: 56px; }
+  .style-section { display: flex; flex-direction: column; gap: 20px; scroll-margin-top: 86px; }
+  .style-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 10px; border-bottom: 1px solid rgba(255,255,255,0.09); padding-bottom: 12px; }
+  .style-head h2 { font-size: 24px; font-weight: 900; letter-spacing: -0.02em; }
+  .style-tag { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; padding: 5px 10px; border-radius: 999px; background: rgba(255,255,255,0.08); color: #CFC9DE; }
+  .style-desc { color: #AAA4BA; font-size: 14px; max-width: 720px; }
+
+  .phones { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 340px)); gap: 32px; justify-content: center; }
+  .phone-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .page-label { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #9E99AD; }
+  .phone {
+    width: 332px;
+    min-height: 672px;
+    border-radius: 36px;
+    padding: 18px 16px 22px;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-shadow: 0 28px 60px rgba(0,0,0,0.55);
+  }
+  .statusbar {
+    display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; opacity: 0.7; padding: 0 6px 4px;
+  }
+  .icon-svg { width: 22px; height: 22px; display: block; }
+  .mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .mode-card {
+    border-radius: 18px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    cursor: pointer;
+    transition: transform .12s, box-shadow .12s;
+  }
+  .mode-card:active { transform: scale(0.97); }
+  .mode-card h4 { font-size: 14px; font-weight: 800; }
+  .mode-card p { font-size: 11px; line-height: 1.32; opacity: 0.78; }
+  .mode-top { display: flex; justify-content: space-between; align-items: center; }
+  .badge {
+    width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
+    font-size: 20px; flex-shrink: 0;
+  }
+  .mini-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .mini-tile {
+    border-radius: 18px; padding: 14px 10px; display: flex; flex-direction: column; align-items: center; gap: 6px;
+    font-size: 13px; font-weight: 800; cursor: pointer;
+  }
+  .btn {
+    border: 0; border-radius: 18px; padding: 14px 16px; font-weight: 800; font-size: 15px;
+    display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; width: 100%;
+  }
+
+  /* ==================== STYLE A: MIDNIGHT ARCADE ==================== */
+  .s-arcade .phone {
+    background: radial-gradient(circle at 80% 0%, #2B1F4E 0%, #120E1E 48%, #0E0B16 100%);
+    border: 2px solid #2C2442;
+    color: #FAF7F2;
+  }
+  .s-arcade .hero {
+    text-align: center; padding: 18px 8px 10px; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  }
+  .s-arcade .emblem {
+    width: 68px; height: 68px; border-radius: 22px; display: grid; place-items: center; font-size: 34px;
+    background: linear-gradient(145deg, #FF5E62, #7C3AED);
+    box-shadow: 0 12px 28px rgba(124, 58, 237, 0.45);
+    margin-bottom: 6px;
+  }
+  .s-arcade .hero h3 { font-size: 30px; font-weight: 900; letter-spacing: 0.02em; line-height: 1; }
+  .s-arcade .hero small { font-size: 12px; font-weight: 700; letter-spacing: 0.24em; color: #C4B5FD; text-transform: uppercase; }
+  .s-arcade .hero p { font-size: 12px; color: #B4ADC6; margin-top: 2px; }
+  .s-arcade .cta-play {
+    background: linear-gradient(135deg, #FF5E62 0%, #FF8E53 100%);
+    color: #FFFFFF; box-shadow: 0 10px 24px rgba(255, 94, 98, 0.38); flex-direction: column; gap: 2px; padding: 15px;
+  }
+  .s-arcade .cta-play span { font-size: 11px; font-weight: 600; opacity: 0.9; }
+  .s-arcade .cta-online {
+    background: #1B1630; border: 1.5px solid #4C3F82; color: #F4F1FA;
+    justify-content: flex-start; gap: 12px; padding: 12px 14px; text-align: left;
+  }
+  .s-arcade .mini-tile { background: #181326; border: 1.5px solid #2C2442; color: #F5F2FA; }
+  .s-arcade .mode-card { background: #181326; border: 1.5px solid #2B2240; color: #FAF7F2; }
+  .s-arcade .mode-card.active {
+    background: #221A3B; border-color: #FF8E53; box-shadow: 0 0 0 2px rgba(255, 142, 83, 0.28);
+  }
+  .s-arcade .check {
+    width: 20px; height: 20px; border-radius: 50%; background: #FF8E53; color: #120E1E;
+    display: grid; place-items: center; font-size: 12px; font-weight: 900;
+  }
+  .c-classic { background: linear-gradient(145deg, #FF5E62, #D92D4E); box-shadow: 0 6px 14px rgba(255,94,98,0.35); }
+  .c-undercover { background: linear-gradient(145deg, #FBBF24, #EA580C); box-shadow: 0 6px 14px rgba(251,191,36,0.3); }
+  .c-lost { background: linear-gradient(145deg, #2DD4BF, #0D9488); box-shadow: 0 6px 14px rgba(45,212,191,0.3); }
+  .c-questions { background: linear-gradient(145deg, #38BDF8, #2563EB); box-shadow: 0 6px 14px rgba(56,189,248,0.3); }
+  .c-chaos { background: linear-gradient(145deg, #E879F9, #7C3AED); box-shadow: 0 6px 14px rgba(232,121,249,0.32); }
+  .c-nightfall { background: linear-gradient(145deg, #818CF8, #312E81); box-shadow: 0 6px 14px rgba(129,140,248,0.35); }
+
+  /* ==================== STYLE B: PAPER PARTY ==================== */
+  .s-paper .phone {
+    background: #FAF3E3;
+    border: 3px solid #1E1926;
+    color: #1E1926;
+    box-shadow: 8px 8px 0 #1E1926;
+  }
+  .s-paper .hero { text-align: center; padding: 14px 8px 8px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .s-paper .emblem {
+    width: 66px; height: 66px; border-radius: 20px; display: grid; place-items: center; font-size: 32px;
+    background: #FF4D6D; border: 2.5px solid #1E1926; box-shadow: 4px 4px 0 #1E1926; transform: rotate(-4deg);
+    margin-bottom: 6px;
+  }
+  .s-paper .hero h3 { font-size: 30px; font-weight: 900; letter-spacing: -0.02em; line-height: 1; }
+  .s-paper .hero small { font-size: 11px; font-weight: 900; letter-spacing: 0.2em; background: #FFD166; padding: 3px 10px; border: 2px solid #1E1926; border-radius: 999px; }
+  .s-paper .hero p { font-size: 12px; color: #544B61; font-weight: 600; }
+  .s-paper .cta-play {
+    background: #06D6A0; color: #1E1926; border: 2.5px solid #1E1926; box-shadow: 4px 4px 0 #1E1926;
+    flex-direction: column; gap: 2px; padding: 14px;
+  }
+  .s-paper .cta-play span { font-size: 11px; font-weight: 700; opacity: 0.85; }
+  .s-paper .cta-online {
+    background: #FFFFFF; color: #1E1926; border: 2.5px solid #1E1926; box-shadow: 4px 4px 0 #1E1926;
+    justify-content: flex-start; gap: 12px; padding: 11px 13px; text-align: left;
+  }
+  .s-paper .mini-tile {
+    background: #FFFFFF; border: 2.5px solid #1E1926; box-shadow: 3px 3px 0 #1E1926; color: #1E1926;
+  }
+  .s-paper .mode-card {
+    background: #FFFFFF; border: 2.5px solid #1E1926; box-shadow: 3px 3px 0 #1E1926; color: #1E1926;
+  }
+  .s-paper .mode-card.active {
+    background: #FFF3B0; box-shadow: 5px 5px 0 #1E1926; transform: translate(-1px, -1px);
+  }
+  .s-paper .badge { border: 2px solid #1E1926; }
+  .s-paper .check {
+    width: 20px; height: 20px; border-radius: 50%; background: #1E1926; color: #FFD166;
+    display: grid; place-items: center; font-size: 12px; font-weight: 900;
+  }
+  .p-classic { background: #FF4D6D; }
+  .p-undercover { background: #FFD166; }
+  .p-lost { background: #06D6A0; }
+  .p-questions { background: #4CC9F0; }
+  .p-chaos { background: #C77DFF; }
+  .p-nightfall { background: #3A0CA3; }
+
+  /* ==================== STYLE C: VELVET LOUNGE ==================== */
+  .s-velvet .phone {
+    background: linear-gradient(175deg, #211629 0%, #150F1B 55%, #110C16 100%);
+    border: 1.5px solid #4A3854;
+    color: #F6EFE2;
+  }
+  .s-velvet .hero { text-align: center; padding: 18px 8px 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .s-velvet .emblem {
+    width: 68px; height: 68px; border-radius: 50%; display: grid; place-items: center; font-size: 32px;
+    background: radial-gradient(circle at 30% 30%, #FFE29E, #C9922E);
+    box-shadow: 0 10px 26px rgba(245, 201, 106, 0.3);
+    border: 2px solid #FBE3A6;
+    margin-bottom: 6px;
+  }
+  .s-velvet .hero h3 { font-family: Georgia, "Times New Roman", serif; font-size: 30px; font-weight: 700; letter-spacing: 0.02em; color: #FFF8EC; }
+  .s-velvet .hero small { font-size: 11px; font-weight: 700; letter-spacing: 0.28em; color: #F5C96A; text-transform: uppercase; }
+  .s-velvet .hero p { font-size: 12px; color: #BDAEC7; }
+  .s-velvet .cta-play {
+    background: linear-gradient(135deg, #F5C96A, #D49A34); color: #1A1120;
+    box-shadow: 0 10px 24px rgba(245, 201, 106, 0.28); flex-direction: column; gap: 2px; padding: 14px;
+  }
+  .s-velvet .cta-play span { font-size: 11px; font-weight: 700; opacity: 0.8; }
+  .s-velvet .cta-online {
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(245, 201, 106, 0.35); color: #F6EFE2;
+    justify-content: flex-start; gap: 12px; padding: 12px 14px; text-align: left;
+  }
+  .s-velvet .mini-tile { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); color: #F6EFE2; }
+  .s-velvet .mode-card { background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.1); color: #F6EFE2; }
+  .s-velvet .mode-card.active {
+    background: rgba(245, 201, 106, 0.12); border-color: #F5C96A;
+  }
+  .s-velvet .badge { border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.28); }
+  .s-velvet .check {
+    width: 20px; height: 20px; border-radius: 50%; background: #F5C96A; color: #1A1120;
+    display: grid; place-items: center; font-size: 12px; font-weight: 900;
+  }
+  .v-classic { background: radial-gradient(circle at 30% 30%, #E14D67, #7E1D34); }
+  .v-undercover { background: radial-gradient(circle at 30% 30%, #F4C465, #9A6316); }
+  .v-lost { background: radial-gradient(circle at 30% 30%, #43B89C, #145E52); }
+  .v-questions { background: radial-gradient(circle at 30% 30%, #5B9DF9, #1E3F8A); }
+  .v-chaos { background: radial-gradient(circle at 30% 30%, #C06BF2, #58217E); }
+  .v-nightfall { background: radial-gradient(circle at 30% 30%, #7C87E8, #232A6B); }
+
+  .screen-head { display: flex; align-items: center; justify-content: space-between; font-size: 16px; font-weight: 800; padding: 2px 4px; }
+  .pill-row { display: flex; gap: 6px; padding: 0 2px; }
+  .chip { font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px; }
+  .footer-note { margin-top: auto; text-align: center; font-size: 11px; opacity: 0.65; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Imposter Party — Visual Redesign Concepts</h1>
+    <p>3 distinct, lively directions (2 interactive pages each). Tap any mode card to preview selection!</p>
+  </div>
+  <nav>
+    <a href="#style-a">A · Midnight Arcade</a>
+    <a href="#style-b">B · Paper Party</a>
+    <a href="#style-c">C · Velvet Lounge</a>
+  </nav>
+</header>
+
+<main class="container">
+
+  <!-- ==================== STYLE A ==================== -->
+  <section id="style-a" class="style-section s-arcade">
+    <div class="style-head">
+      <h2>Style A — Midnight Arcade</h2>
+      <span class="style-tag">Vibrant Dark · Gradient Badges</span>
+    </div>
+    <p class="style-desc">Keeps the dark party-night mood you already have, but swaps flat gray outlines for rich, luminous color-coded badges and a warm coral Play button so every mode pops immediately at a glance.</p>
+    <div class="phones">
+      <div class="phone-wrap">
+        <span class="page-label">Page 1 · Home</span>
+        <div class="phone">
+          <div class="statusbar"><span>9:41</span><span>5G · 92%</span></div>
+          <div class="hero">
+            <div class="emblem">🎭</div>
+            <h3>IMPOSTER</h3>
+            <small>Party</small>
+            <p>One phone. One secret. One liar.</p>
+          </div>
+          <button class="btn cta-play" type="button">▶ PLAY<span>Set up players &amp; rules</span></button>
+          <button class="btn cta-online" type="button">
+            <span class="badge c-questions" style="width:36px;height:36px;font-size:17px;">🌐</span>
+            <span style="display:flex;flex-direction:column;">
+              <strong style="font-size:14px;">Online Multiplayer</strong>
+              <span style="font-size:11px;opacity:.7;font-weight:500;">Play across phones with room codes</span>
+            </span>
+          </button>
+          <div class="mini-grid">
+            <div class="mini-tile"><span class="badge c-undercover" style="width:34px;height:34px;font-size:16px;">📖</span>Rules</div>
+            <div class="mini-tile"><span class="badge c-lost" style="width:34px;height:34px;font-size:16px;">🗂️</span>Categories</div>
+            <div class="mini-tile"><span class="badge c-chaos" style="width:34px;height:34px;font-size:16px;">📊</span>Stats</div>
+            <div class="mini-tile"><span class="badge c-nightfall" style="width:34px;height:34px;font-size:16px;">⚙️</span>Settings</div>
+          </div>
+          <div class="footer-note">1,900+ words · 28 categories · Offline &amp; Online</div>
+        </div>
+      </div>
+
+      <div class="phone-wrap">
+        <span class="page-label">Page 2 · Game Settings</span>
+        <div class="phone">
+          <div class="statusbar"><span>9:41</span><span>5G · 92%</span></div>
+          <div class="screen-head"><span>←</span><span>Game settings</span><span style="width:16px;"></span></div>
+          <div class="pill-row">
+            <span class="chip" style="background:#2A2148;color:#DDD6FE;">5 players</span>
+            <span class="chip" style="background:#3D1B2A;color:#FDA4AF;">1 Imposter</span>
+          </div>
+          <div class="mode-grid">
+            <div class="mode-card active" onclick="pick(this)"><div class="mode-top"><span class="badge c-classic">🎭</span><span class="check">✓</span></div><h4>Classic</h4><p>No word for Imposter. Optional category hint.</p></div>
+            <div class="mode-card" onclick="pick(this)"><div class="mode-top"><span class="badge c-undercover">🕶️</span></div><h4>Undercover</h4><p>Odd one out gets a similar word, like Pizza vs Burger.</p></div>
+            <div class="mode-card" onclick="pick(this)"><div class="mode-top"><span class="badge c-lost">🧭</span></div><h4>Lost</h4><p>Imposter gets a word from another topic.</p></div>
+            <div class="mode-card" onclick="pick(this)"><div class="mode-top"><span class="badge c-questions">❓</span></div><h4>Questions</h4><p>Everyone answers a question. One is different.</p></div>
+            <div class="mode-card" onclick="pick(this)"><div class="mode-top"><span class="badge c-chaos">🌀</span></div><h4>Chaos</h4><p>Random twists every round. Expect anything.</p></div>
+            <div class="mode-card" onclick="pick(this)"><div class="mode-top"><span class="badge c-nightfall">🌙</span></div><h4>Nightfall</h4><p>Vote + Kill, Save &amp; Check every round.</p></div>
+          </div>
+          <button class="btn cta-play" type="button" style="margin-top:auto;">✨ Deal the roles</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== STYLE B ==================== -->
+  <section id="style-b" class="style-section s-paper">
+    <div class="style-head">
+      <h2>Style B — Paper Party</h2>
+      <span class="style-tag">Bright Tabletop · Sticker Cards</span>
+    </div>
+    <p class="style-desc">Inspired by physical board games and card decks: warm cream canvas, bold ink outlines, tactile offset shadows, and joyful sticker colors. Super lively, unforgettable, and super readable in daylight.</p>
+    <div class="phones">
+      <div class="phone-wrap">
+        <span class="page-label">Page 1 · Home</span>
+        <div class="phone">
+          <div class="statusbar"><span>9:41</span><span>5G · 92%</span></div>
+          <div class="hero">
+            <div class="emblem">🎭</div>
+            <h3>IMPOSTER</h3>
+            <small>PARTY EDITION</small>
+            <p>One phone. One secret. One liar.</p>
+          </div>
+          <button class="btn cta-play" type="button">▶ PLAY NOW<span>Set up players &amp; rules</span></button>
+          <button class="btn cta-online" type="button">
+            <span class="badge p-questions" style="width:36px;height:36px;font-size:17px;">🌐</span>
+            <span style="display:flex;flex-direction:column;">
+              <strong style="font-size:14px;">Online Multiplayer</strong>
+              <span style="font-size:11px;opacity:.7;font-weight:600;">Join with a 6-letter room code</span>
+            </span>
+          </button>
+          <div class="mini-grid">
+            <div class="mini-tile"><span class="badge p-undercover" style="width:34px;height:34px;font-size:16px;">📖</span>Rules</div>
+            <div class="mini-tile"><span class="badge p-lost" style="width:34px;height:34px;font-size:16px;">🗂️</span>Categories</div>
+            <div class="mini-tile"><span class="badge p-chaos" style="width:34px;height:34px;font-size:16px;">📊</span>Stats</div>
+            <div class="mini-tile"><span class="badge p-classic" style="width:34px;height:34px;font-size:16px;">⚙️</span>Settings</div>
+          </div>
+          <div class="footer-note">1,900+ words · 28 categories · Offline &amp; Online</div>
+        </div>
+      </div>
+
+      <div class="phone-wrap">
+        <span class="page-label">Page 2 · Game Settings</span>
+        <div class="phone">
+          <div class="statusbar"><span>9:41</span><span>5G · 92%</span></div>
+          <div class="screen-head"><span>←</span><span>Pick a mode</span><span style="width:16px;"></span></div>
+          <div class="pill-row">
+            <span class="chip" style="background:#FFD166;border:2px solid #1E1926;color:#1E1926;">5 players</span>
+            <span class="chip" style="background:#FF4D6D;border:2px solid #1E1926;color:#FFF;">1 Imposter</span>
+          </div>
+          <div class="mode-grid">
+            <div class="mode-card active" onclick="pick(this)"><div class="mode-top"><span class="badge p-classic">🎭</span><span class="check">✓</span></div><h4>Classic</h4><p>No word for Imposter. Optional category hint.</p></div>
+            <div class="mode-card" onclick="pick(this)"><div class="mode-top"><span class="badge p-undercover">🕶️</span></div><h4>Undercover</h4><p>Odd one out gets a similar word, like Pizza vs Burger.</p></div>
+            <div class="mode-card" onclick="pick(this)"><div class="mode-top"><span class="badge p-lost">🧭</span></div><h4>Lost</h4><p>Imposter gets a word from another topic.</p></div>
+            <div class="mode-card" onclick="pick(this)"><div class="mode-top"><span class="badge p-questions">❓</span></div><h4>Questions</h4><p>Everyone answers a question. One is different.</p></div>
+            <div class="mode-card" onclick="pick(this)"><div class="mode-top"><span class="badge p-chaos">🌀</span></div><h4>Chaos</h4><p>Random twists every round. Expect anything.</p></div>
+            <div class="mode-card" onclick="pick(this)"><div class="mode-top"><span class="badge p-nightfall">🌙</span></div><h4>Nightfall</h4><p>Vote + Kill, Save &amp; Check every round.</p></div>
+          </div>
+          <button class="btn cta-play" type="button" style="margin-top:auto;">✨ Deal the roles</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== STYLE C ==================== -->
+  <section id="style-c" class="style-section s-velvet">
+    <div class="style-head">
+      <h2>Style C — Velvet Lounge</h2>
+      <span class="style-tag">Warm Plum · Jewel &amp; Brass</span>
+    </div>
+    <p class="style-desc">Cozy evening game-night elegance: warm espresso-plum background, champagne-gold typography accents, and rich jewel-toned circular medallions that look like a luxury mystery board game.</p>
+    <div class="phones">
+      <div class="phone-wrap">
+        <span class="page-label">Page 1 · Home</span>
+        <div class="phone">
+          <div class="statusbar"><span>9:41</span><span>5G · 92%</span></div>
+          <div class="hero">
+            <div class="emblem">🎭</div>
+            <h3>Imposter</h3>
+            <small>Party Night</small>
+            <p>One phone. One secret. One liar.</p>
+          </div>
+          <button class="btn cta-play" type="button">▶ Start Party<span>Set up players &amp; rules</span></button>
+          <button class="btn cta-online" type="button">
+            <span class="badge v-questions" style="width:36px;height:36px;font-size:17px;">🌐</span>
+            <span style="display:flex;flex-direction:column;">
+              <strong style="font-size:14px;">Online Multiplayer</strong>
+              <span style="font-size:11px;opacity:.7;font-weight:500;">Play across phones with room codes</span>
+            </span>
+          </button>
+          <div class="mini-grid">
+            <div class="mini-tile"><span class="badge v-undercover" style="width:34px;height:34px;font-size:16px;">📖</span>Rules</div>
+            <div class="mini-tile"><span class="badge v-lost" style="width:34px;height:34px;font-size:16px;">🗂️</span>Categories</div>
+            <div class="mini-tile"><span class="badge v-chaos" style="width:34px;height:34px;font-size:16px;">📊</span>Stats</div>
+            <div class="mini-tile"><span class="badge v-nightfall" style="width:34px;height:34px;font-size:16px;">⚙️</span>Settings</div>
+          </div>
+          <div class="footer-note">1,900+ words · 28 categories · Offline &amp; Online</div>
+        </div>
+      </div>
+
+      <div class="phone-wrap">
+        <span class="page-label">Page 2 · Game Settings</span>
+        <div class="phone">
+          <div class="statusbar"><span>9:41</span><span>5G · 92%</span></div>
+          <div class="screen-head"><span>←</span><span>Game settings</span><span style="width:16px;"></span></div>
+          <div class="pill-row">
+            <span class="chip" style="background:rgba(245,201,106,0.16);color:#FDE6A6;">5 players</span>
+            <span class="chip" style="background:rgba(225,77,103,0.22);color:#FFB3C1;">1 Imposter</span>
+          </div>
+          <div class="mode-grid">
+            <div class="mode-card active" onclick="pick(this)"><div class="mode-top"><span class="badge v-classic">🎭</span><span class="check">✓</span></div><h4>Classic</h4><p>No word for Imposter. Optional category hint.</p></div>
+            <div class="mode-card" onclick="pick(this)"><div class="mode-top"><span class="badge v-undercover">🕶️</span></div><h4>Undercover</h4><p>Odd one out gets a similar word, like Pizza vs Burger.</p></div>
+            <div class="mode-card" onclick="pick(this)"><div class="mode-top"><span class="badge v-lost">🧭</span></div><h4>Lost</h4><p>Imposter gets a word from another topic.</p></div>
+            <div class="mode-card" onclick="pick(this)"><div class="mode-top"><span class="badge v-questions">❓</span></div><h4>Questions</h4><p>Everyone answers a question. One is different.</p></div>
+            <div class="mode-card" onclick="pick(this)"><div class="mode-top"><span class="badge v-chaos">🌀</span></div><h4>Chaos</h4><p>Random twists every round. Expect anything.</p></div>
+            <div class="mode-card" onclick="pick(this)"><div class="mode-top"><span class="badge v-nightfall">🌙</span></div><h4>Nightfall</h4><p>Vote + Kill, Save &amp; Check every round.</p></div>
+          </div>
+          <button class="btn cta-play" type="button" style="margin-top:auto;">✨ Deal the roles</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+  function pick(card) {
+    const grid = card.parentElement;
+    grid.querySelectorAll('.mode-card').forEach((c) => {
+      c.classList.remove('active');
+      const chk = c.querySelector('.check');
+      if (chk) chk.remove();
+    });
+    card.classList.add('active');
+    const top = card.querySelector('.mode-top');
+    const chk = document.createElement('span');
+    chk.className = 'check';
+    chk.textContent = '✓';
+    top.appendChild(chk);
+  }
+</script>
+</body>
+</html>

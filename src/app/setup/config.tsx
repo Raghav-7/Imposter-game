@@ -23,13 +23,13 @@ import { RADIUS, SPACE, usePalette } from '../../theme';
 import { useGuardedCallback } from '../../utils/useGuardedCallback';
 import { safeBack } from '../../utils/navigation';
 
-const MODE_ICONS: Readonly<Record<GameModeId, React.ComponentProps<typeof Ionicons>['name']>> = {
-  classic: 'eye-off-outline',
-  undercover: 'glasses-outline',
-  lost: 'compass-outline',
-  questions: 'help-circle-outline',
-  chaos: 'shuffle-outline',
-  nightfall: 'moon-outline',
+const MODE_STICKERS: Readonly<Record<GameModeId, { emoji: string; bg: string }>> = {
+  classic: { emoji: '🎭', bg: '#FF4D6D' },
+  undercover: { emoji: '🕶️', bg: '#FFD166' },
+  lost: { emoji: '🧭', bg: '#06D6A0' },
+  questions: { emoji: '❓', bg: '#4CC9F0' },
+  chaos: { emoji: '🌀', bg: '#C77DFF' },
+  nightfall: { emoji: '🌙', bg: '#3A0CA3' },
 };
 
 export default function ConfigScreen() {
@@ -157,18 +157,10 @@ export default function ConfigScreen() {
               ]}
             >
               <View style={styles.modeHead}>
-                <View
-                  style={[
-                    styles.modeIconBadge,
-                    {
-                      backgroundColor: selected ? p.primary : p.surfaceHigh,
-                      borderColor: selected ? p.primary : p.border,
-                    },
-                  ]}
-                >
-                  <Ionicons name={MODE_ICONS[id]} size={20} color={selected ? '#FFFFFF' : p.primary} />
+                <View style={[styles.modeIconBadge, { backgroundColor: MODE_STICKERS[id].bg, borderColor: p.border }]}>
+                  <AppText style={styles.modeEmoji}>{MODE_STICKERS[id].emoji}</AppText>
                 </View>
-                {selected ? <Ionicons name="checkmark-circle" size={20} color={p.primary} /> : null}
+                {selected ? <Ionicons name="checkmark-circle" size={22} color={p.text} /> : null}
               </View>
               <AppText variant="heading">{t(`mode.${id}.name`)}</AppText>
               <AppText variant="caption" tone="muted">
@@ -496,13 +488,14 @@ const styles = StyleSheet.create({
   mode: { flexBasis: '47%', flexGrow: 1, borderRadius: RADIUS.lg, borderWidth: 1.5, padding: SPACE.md, gap: 4 },
   modeHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   modeIconBadge: {
-    width: 36,
-    height: 36,
-    borderRadius: RADIUS.sm,
-    borderWidth: 1,
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  modeEmoji: { fontSize: 20, lineHeight: 24 },
   stepperCard: { flexDirection: 'row', alignItems: 'center', paddingVertical: SPACE.sm },
   categoryRow: {
     flexDirection: 'row',
