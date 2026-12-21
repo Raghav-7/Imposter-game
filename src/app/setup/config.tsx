@@ -9,7 +9,13 @@ import { Card, Pill, SectionTitle, Segmented, Stepper, ToggleRow } from '../../c
 import { toast } from '../../components/Overlay';
 import { Screen } from '../../components/Screen';
 import { CLUE_TIMER_OPTIONS, DISCUSSION_TIMER_OPTIONS } from '../../game/engine/config';
-import { maxImposters, MIN_PLAYERS_FOR_JESTER, validateSetup } from '../../game/engine/validation';
+import {
+  maxImposters,
+  maxRoleCount,
+  MIN_PLAYERS_FOR_JESTER,
+  resolvedRoleCount,
+  validateSetup,
+} from '../../game/engine/validation';
 import { imposterIsUnaware, MODE_ORDER } from '../../game/modes';
 import { SCORE_LIMITS } from '../../game/scoring';
 import type { GameConfig, GameModeId, ScoringConfig } from '../../game/types';
@@ -362,15 +368,37 @@ export default function ConfigScreen() {
 
       <SectionTitle hint={t('config.rolesHint')}>{t('config.roles')}</SectionTitle>
       <Card style={styles.listCard}>
-        {nightfall ? (
+        {config.mode === 'undercover' ? (
           <ToggleRow
-            icon="🛡️"
-            label={t('role.healer')}
-            hint={t('role.healer.desc')}
-            value={config.roles.healer ?? true}
-            onChange={(v) => set({ roles: { ...config.roles, healer: v } })}
-            testID="config-healer"
+            icon="🎭"
+            label={t('config.undercoverWithImposter')}
+            hint={players.length >= 4 ? t('config.undercoverWithImposterHint') : t('config.jesterNeeds', { min: 4 })}
+            value={!!config.undercoverWithImposter && players.length >= 4}
+            disabled={players.length < 4}
+            onChange={(v) => set({ undercoverWithImposter: v })}
+            testID="config-undercover-imposter"
           />
+        ) : null}
+        {nightfall ? (
+          <>
+            <ToggleRow
+              icon="🛡️"
+              label={t('role.healer')}
+              hint={t('role.healer.desc')}
+              value={config.roles.healer ?? true}
+              onChange={(v) => set({ roles: { ...config.roles, healer: v } })}
+              testID="config-healer"
+            />
+            {(config.roles.healer ?? true) && maxRoleCount(players.length, config, 'healer') > 1 ? (
+              <Stepper
+                value={Math.min(resolvedRoleCount(config, 'healer'), maxRoleCount(players.length, config, 'healer'))}
+                min={1}
+                max={maxRoleCount(players.length, config, 'healer')}
+                onChange={(n) => set({ roleCounts: { ...config.roleCounts, healer: n } })}
+                label={`${t('role.healer')}: ${Math.min(resolvedRoleCount(config, 'healer'), maxRoleCount(players.length, config, 'healer'))}`}
+              />
+            ) : null}
+          </>
         ) : null}
         <ToggleRow
           icon="🔍"
@@ -379,6 +407,15 @@ export default function ConfigScreen() {
           value={config.roles.detective}
           onChange={(v) => set({ roles: { ...config.roles, detective: v } })}
         />
+        {config.roles.detective && maxRoleCount(players.length, config, 'detective') > 1 ? (
+          <Stepper
+            value={Math.min(resolvedRoleCount(config, 'detective'), maxRoleCount(players.length, config, 'detective'))}
+            min={1}
+            max={maxRoleCount(players.length, config, 'detective')}
+            onChange={(n) => set({ roleCounts: { ...config.roleCounts, detective: n } })}
+            label={`${t('role.detective')}: ${Math.min(resolvedRoleCount(config, 'detective'), maxRoleCount(players.length, config, 'detective'))}`}
+          />
+        ) : null}
         <ToggleRow
           icon="🃏"
           label={t('role.jester')}
@@ -387,6 +424,15 @@ export default function ConfigScreen() {
           disabled={!jesterAllowed}
           onChange={(v) => set({ roles: { ...config.roles, jester: v } })}
         />
+        {config.roles.jester && jesterAllowed && maxRoleCount(players.length, config, 'jester') > 1 ? (
+          <Stepper
+            value={Math.min(resolvedRoleCount(config, 'jester'), maxRoleCount(players.length, config, 'jester'))}
+            min={1}
+            max={maxRoleCount(players.length, config, 'jester')}
+            onChange={(n) => set({ roleCounts: { ...config.roleCounts, jester: n } })}
+            label={`${t('role.jester')}: ${Math.min(resolvedRoleCount(config, 'jester'), maxRoleCount(players.length, config, 'jester'))}`}
+          />
+        ) : null}
       </Card>
 
       <Pressable

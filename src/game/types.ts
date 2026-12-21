@@ -66,7 +66,11 @@ export interface GameConfig {
   impostersSeeTeammates: boolean;
   /** Undercover mode: does the undercover player know they are undercover? */
   undercoverAware: boolean;
+  /** Undercover mode: also deal 1 Imposter (no word) alongside the Undercover player(s). */
+  undercoverWithImposter?: boolean;
   roles: { detective: boolean; jester: boolean; healer?: boolean };
+  /** Optional counts (1–3) for special roles when enabled and player count permits. */
+  roleCounts?: { detective?: number; jester?: number; healer?: number };
   /** Chaos mode: how many random modifiers per round (1 or 2). */
   chaosModifierCount: 1 | 2;
   scoring: ScoringConfig;

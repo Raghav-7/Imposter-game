@@ -17,6 +17,43 @@ export type SetupIssue =
   | 'needsTwoWords'
   | 'noCategoriesEnabled';
 
+export const MAX_SPECIAL_ROLE_COUNT = 3;
+
+/** Resolved count of a special role (0 when disabled, otherwise 1..MAX_SPECIAL_ROLE_COUNT). */
+export function resolvedRoleCount(
+  config: {
+    roles: { detective?: boolean; jester: boolean; healer?: boolean };
+    roleCounts?: { detective?: number; jester?: number; healer?: number };
+  },
+  role: 'detective' | 'jester' | 'healer',
+): number {
+  const on = role === 'healer' ? (config.roles.healer ?? true) : (config.roles[role] ?? false);
+  if (!on) return 0;
+  const raw = config.roleCounts?.[role] ?? 1;
+  return Math.max(1, Math.min(MAX_SPECIAL_ROLE_COUNT, raw));
+}
+
+/** Max allowed count for a special role so all hunted players + at least 1 Civilian still fit. */
+export function maxRoleCount(
+  playerCount: number,
+  config: {
+    mode?: GameModeId;
+    imposterCount: number;
+    undercoverWithImposter?: boolean;
+    roles: { detective: boolean; jester: boolean; healer?: boolean };
+    roleCounts?: { detective?: number; jester?: number; healer?: number };
+  },
+  role: 'detective' | 'jester' | 'healer',
+): number {
+  const extraImp = config.mode === 'undercover' && config.undercoverWithImposter && playerCount >= 4 ? 1 : 0;
+  const hunted = config.imposterCount + extraImp;
+  const otherRoles = (['detective', 'jester', 'healer'] as const)
+    .filter((r) => r !== role && (r !== 'healer' || config.mode === 'nightfall'))
+    .reduce((sum, r) => sum + resolvedRoleCount(config, r), 0);
+  const available = playerCount - hunted - otherRoles - 1;
+  return Math.max(0, Math.min(MAX_SPECIAL_ROLE_COUNT, available));
+}
+
 /**
  * Largest number of imposters for `playerCount` players. The non-imposter side
  * (excluding a Jester) must strictly outnumber the imposters, capped at 3.
@@ -25,10 +62,16 @@ export type SetupIssue =
  */
 export function maxImposters(
   playerCount: number,
-  config: { mode?: GameModeId; roles: { jester: boolean; detective?: boolean; healer?: boolean } },
+  config: {
+    mode?: GameModeId;
+    undercoverWithImposter?: boolean;
+    roles: { jester: boolean; detective?: boolean; healer?: boolean };
+    roleCounts?: { detective?: number; jester?: number; healer?: number };
+  },
 ): number {
-  const jester = config.roles.jester ? 1 : 0;
-  const byRatio = Math.floor((playerCount - jester - 1) / 2);
+  const jester = resolvedRoleCount(config, 'jester');
+  const extraImp = config.mode === 'undercover' && config.undercoverWithImposter && playerCount >= 4 ? 1 : 0;
+  const byRatio = Math.floor((playerCount - jester - 1) / 2) - extraImp;
   if (config.mode === 'nightfall') {
     const nightCap = playerCount >= 10 ? 3 : playerCount >= 7 ? 2 : 1;
     return Math.max(0, Math.min(MAX_IMPOSTERS, nightCap, byRatio));

@@ -12,7 +12,7 @@ import type {
   WordSource,
 } from '../types';
 import { createRng, pick, type Rng, type Seed, shuffle } from './rng';
-import { type SetupIssue, validateSetup } from './validation';
+import { maxRoleCount, resolvedRoleCount, type SetupIssue, validateSetup } from './validation';
 import { pickQuestion } from './questions';
 import { type PickWordError, pickWord, resolveCategoryPool } from './words';
 
@@ -145,17 +145,28 @@ export function assignRoles(
   };
 
   for (let i = 0; i < config.imposterCount; i++) take(mode.huntedRole);
+  if (config.mode === 'undercover' && config.undercoverWithImposter && players.length >= 4) {
+    take('imposter');
+  }
+  const safeCount = (role: 'healer' | 'jester' | 'detective') =>
+    Math.min(resolvedRoleCount(config, role), maxRoleCount(players.length, config, role));
+
   if (mode.hasNightPhase) {
     // Nightfall roster is strictly: civilian, imposter, healer, detective, jester.
-    if (config.roles.healer ?? true) take('healer');
-    if (config.roles.jester) take('jester');
-    if (config.roles.detective) take('detective');
+    const healers = safeCount('healer');
+    const jesters = safeCount('jester');
+    const detectives = safeCount('detective');
+    for (let i = 0; i < healers; i++) take('healer');
+    for (let i = 0; i < jesters; i++) take('jester');
+    for (let i = 0; i < detectives; i++) take('detective');
     while (cursor < order.length) take('civilian');
     return roles;
   }
   if (modifiers.includes('twoWords')) take('undercover');
-  if (config.roles.jester) take('jester');
-  if (config.roles.detective) take('detective');
+  const jesters = safeCount('jester');
+  const detectives = safeCount('detective');
+  for (let i = 0; i < jesters; i++) take('jester');
+  for (let i = 0; i < detectives; i++) take('detective');
   while (cursor < order.length) take('civilian');
   return roles;
 }

@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, type ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Animated, PanResponder, Pressable, type ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { AppText } from '../../components/AppText';
 import { FadeIn } from '../../components/anim';
@@ -29,6 +29,10 @@ export default function PlayersScreen() {
   const players = useRoster();
   const config = useGameConfig();
   const [draft, setDraft] = useState('');
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const dragY = useRef(new Animated.Value(0)).current;
+  const playersRef = useRef(players);
+  playersRef.current = players;
   const addRef = useRef<TextInput>(null);
   const scrollRef = useRef<ScrollView>(null);
 
@@ -124,6 +128,43 @@ export default function PlayersScreen() {
     setPlayers(next);
   };
 
+  const reorder = (from: number, to: number) => {
+    const list = playersRef.current;
+    if (from === to || to < 0 || to >= list.length) return;
+    const next = list.slice();
+    const [item] = next.splice(from, 1);
+    if (!item) return;
+    next.splice(to, 0, item);
+    haptic('select');
+    setPlayers(next);
+  };
+
+  const makeDragResponder = (index: number, id: string) =>
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => playersRef.current.length > 1,
+      onMoveShouldSetPanResponder: () => playersRef.current.length > 1,
+      onPanResponderGrant: () => {
+        haptic('select');
+        setDraggingId(id);
+        dragY.setValue(0);
+      },
+      onPanResponderMove: (_, gesture) => {
+        dragY.setValue(gesture.dy);
+      },
+      onPanResponderRelease: (_, gesture) => {
+        const ROW_STEP = TOUCH + 16;
+        const delta = Math.round(gesture.dy / ROW_STEP);
+        const target = Math.max(0, Math.min(playersRef.current.length - 1, index + delta));
+        dragY.setValue(0);
+        setDraggingId(null);
+        if (target !== index) reorder(index, target);
+      },
+      onPanResponderTerminate: () => {
+        dragY.setValue(0);
+        setDraggingId(null);
+      },
+    });
+
   const rename = (id: string, name: string) =>
     setPlayers(
       players.map((pl) =>
@@ -197,9 +238,29 @@ export default function PlayersScreen() {
           const dup = duplicateKeys.has(normalizeKey(pl.name));
           const blank = cleanText(pl.name).length === 0;
           const bad = dup || blank;
+          const isDragging = draggingId === pl.id;
+          const pan = makeDragResponder(index, pl.id);
           return (
             <FadeIn key={pl.id} duration={200} from={6}>
-              <View style={[styles.row, { backgroundColor: p.surface, borderColor: bad ? p.danger : p.border }]}>
+              <Animated.View
+                style={[
+                  styles.row,
+                  {
+                    backgroundColor: isDragging ? p.surfaceHigh : p.surface,
+                    borderColor: isDragging ? p.primary : bad ? p.danger : p.border,
+                    zIndex: isDragging ? 20 : 1,
+                    transform: isDragging ? [{ translateY: dragY }, { scale: 1.02 }] : [],
+                  },
+                ]}
+              >
+                <View
+                  {...pan.panHandlers}
+                  style={styles.dragHandle}
+                  accessibilityLabel={t('players.drag', { name: pl.name })}
+                  testID={`player-drag-${index}`}
+                >
+                  <Ionicons name="reorder-three" size={22} color={p.textMuted} />
+                </View>
                 <View style={[styles.badge, { backgroundColor: p.primarySoft }]}>
                   <AppText variant="bodyStrong" tone="primary">
                     {index + 1}
@@ -241,7 +302,7 @@ export default function PlayersScreen() {
                   onPress={() => remove(pl.id)}
                   danger
                 />
-              </View>
+              </Animated.View>
             </FadeIn>
           );
         })}
@@ -347,6 +408,12 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     paddingLeft: SPACE.sm,
     minHeight: TOUCH + 8,
+  },
+  dragHandle: {
+    width: 30,
+    height: TOUCH,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   badge: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   input: { flex: 1, minWidth: 0, fontSize: 17, paddingHorizontal: SPACE.md, minHeight: TOUCH, fontWeight: '600' },

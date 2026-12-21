@@ -20,6 +20,7 @@ export const DEFAULT_GAME_CONFIG: GameConfig = {
   finalGuess: true,
   impostersSeeTeammates: true,
   undercoverAware: false,
+  undercoverWithImposter: false,
   roles: { detective: false, jester: false, healer: true },
   chaosModifierCount: 2,
   scoring: DEFAULT_SCORING,
@@ -105,11 +106,21 @@ export function sanitizeConfig(raw: unknown): GameConfig {
     finalGuess: bool(r.finalGuess, d.finalGuess),
     impostersSeeTeammates: bool(r.impostersSeeTeammates, d.impostersSeeTeammates),
     undercoverAware: bool(r.undercoverAware, d.undercoverAware),
+    undercoverWithImposter: bool(r.undercoverWithImposter, d.undercoverWithImposter ?? false),
     roles: {
       detective: bool(roles.detective, false),
       jester: bool(roles.jester, false),
       healer: bool(roles.healer, true),
     },
+    ...(isRecord(r.roleCounts)
+      ? {
+          roleCounts: {
+            detective: intIn(r.roleCounts.detective, 1, 3, 1),
+            jester: intIn(r.roleCounts.jester, 1, 3, 1),
+            healer: intIn(r.roleCounts.healer, 1, 3, 1),
+          },
+        }
+      : {}),
     chaosModifierCount: oneOf(r.chaosModifierCount, [1, 2] as const, d.chaosModifierCount),
     scoring: sanitizeScoring(r.scoring),
     playStyle,

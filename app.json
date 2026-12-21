@@ -2,7 +2,7 @@
   "expo": {
     "name": "Imposter Party",
     "slug": "imposter-party",
-    "version": "2.1.0",
+    "version": "2.2.0",
     "scheme": "imposterparty",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -12,14 +12,14 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.imposterparty.game",
-      "buildNumber": "6",
+      "buildNumber": "7",
       "config": {
         "usesNonExemptEncryption": false
       }
     },
     "android": {
       "package": "com.imposterparty.game",
-      "versionCode": 6,
+      "versionCode": 7,
       "adaptiveIcon": {
         "backgroundColor": "#4B2BC2",
         "foregroundImage": "./assets/android-icon-foreground.png",
