@@ -8,6 +8,7 @@ export const STORAGE_KEYS = {
   roster: 'ip.roster.v1',
   config: 'ip.config.v1',
   customCategories: 'ip.customCategories.v1',
+  wordBank: 'ip.wordBank.v1',
   stats: 'ip.stats.v1',
   recentWords: 'ip.recentWords.v1',
   activeGame: 'ip.activeGame.v1',

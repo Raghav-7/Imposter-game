@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { Share, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '../components/AppText';
 import { Card, ListRow, SectionTitle, Segmented, ToggleRow } from '../components/controls';
@@ -12,6 +12,7 @@ import { defaultVotingFor } from '../game/engine/config';
 import { LANGUAGE_NAMES, useT } from '../localization';
 import { updateGameConfig, useGameConfig } from '../state/appData';
 import { buildBackup } from '../state/backup';
+import { saveTextFile } from '../state/fileIO';
 import { updateSettings, useSettings } from '../state/settings';
 import { statsStore } from '../state/stats';
 import { SPACE } from '../theme';
@@ -26,7 +27,7 @@ export default function SettingsScreen() {
   const exportData = async () => {
     try {
       const json = JSON.stringify(buildBackup({ players: true, settings: true }));
-      await Share.share({ message: json, title: t('settings.exportShare') });
+      await saveTextFile('imposter-party-backup.json', json);
     } catch {
       toast(t('common.error.generic'));
     }

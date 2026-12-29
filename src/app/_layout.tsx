@@ -13,7 +13,7 @@ import { AppText } from '../components/AppText';
 import { Button } from '../components/Button';
 import { dismissOverlays, OverlayHost, toast } from '../components/Overlay';
 import { translate, resolveLanguage } from '../localization';
-import { configStore, customCategoriesStore, recentWordsStore, rosterStore } from '../state/appData';
+import { configStore, customCategoriesStore, recentWordsStore, rosterStore, wordBankStore } from '../state/appData';
 import { dispatch } from '../state/gameStore';
 import { settingsStore } from '../state/settings';
 import { statsStore } from '../state/stats';
@@ -26,8 +26,8 @@ SplashScreen.setOptions?.({ duration: 250, fade: true });
 
 const hydrateAll = () =>
   Promise.all(
-    [settingsStore, rosterStore, configStore, customCategoriesStore, statsStore, recentWordsStore].map((s) =>
-      s.hydrate().catch(() => undefined),
+    [settingsStore, rosterStore, configStore, customCategoriesStore, wordBankStore, statsStore, recentWordsStore].map(
+      (s) => s.hydrate().catch(() => undefined),
     ),
   );
 

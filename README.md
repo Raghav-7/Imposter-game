@@ -2,7 +2,7 @@
 
 **One phone. One secret. One liar.** An offline, pass-the-phone social-deduction party game for 3–20 friends in the same room.
 
-**[⬇️ Download the latest Android APK](https://github.com/Raghav-7/Imposter-game/releases/latest)** · current version **2.2.0**
+**[⬇️ Download the latest Android APK](https://github.com/Raghav-7/Imposter-game/releases/latest)** · current version **2.3.0**
 
 <p align="center">
   <img src="docs/screenshots/home-light.png" width="19%" alt="Home screen, light theme">
@@ -23,13 +23,25 @@ Everyone secretly gets the same word — except the Imposter. Pass the phone, pe
 
 ## What's new
 
+**2.3.0**
+
+- **Upload your own words** from an Excel, CSV or TXT file, then choose **Add** or **Replace all**
+- **Topics with the same name join up:** a category called Food adds its words to the built-in Food topic
+- **Built-in words switch:** play with only your own words on this phone
+- **Export all words** to Excel, edit the list and upload it again
+- **Backups are saved as a file** (Settings → Your data)
+
+See the [2.3.0 release notes](docs/RELEASE_NOTES_2.3.0.md) and [Using your own words](#using-your-own-words).
+
 **2.2.0**
+
 - **Undercover + Imposter:** with 4 or more players, add an Imposter who gets no word alongside the Undercover player
 - **Drag to reorder** players on the setup screen (the arrows still work)
 - **More than one of each special role:** choose how many Detectives, Jesters and (in Nightfall) Healers to play with, up to 3 each depending on the number of players
 - **Paper Party look** in light and dark, with a theme switch on the Home screen
 
 **2.1.0**
+
 - Import and export words as **Excel or TXT** files
 - Voting follows the seating order
 
@@ -46,7 +58,7 @@ Everyone secretly gets the same word — except the Imposter. Pass the phone, pe
 | **Special roles** | Optional **Detective** (learns one innocent player in word modes; investigates one player per night in Nightfall), **Jester** (wins only if voted out during the day), and **Healer** (Nightfall only: blocks all night attacks on their target). Up to 3 of each, depending on player count. Chaos no longer assigns Secret Agent. |
 | **Chaos twists** | Short clues · first clue one word · no repeating ideas · no physical descriptions · last player sound/gesture only · 10-second speed round · scrambled order · secret agent · imposter gets the category · two words in play |
 | **Players** | Add / rename / remove / drag to reorder / shuffle / quick-add, duplicate & blank name validation, emoji & Unicode names, saved between games |
-| **Words** | 28 built-in categories in four groups + Random + Mixed, Easy/Medium/Hard, one topic picker (Game settings → Category, also linked from the Categories screen) with quick presets (All · Everyday · Tamil special · Movies & pop) for what each round draws from, recently-used words avoided, custom categories (create, rename, delete, paste many words at once, import/export as Excel or TXT) |
+| **Words**              | 28 built-in categories in four groups + Random + Mixed, Easy/Medium/Hard, one topic picker (Game settings → Category, also linked from the Categories screen) with quick presets (All · Everyday · Tamil special · Movies & pop) for what each round draws from, recently-used words avoided, custom categories (create, rename, delete, paste many words at once), upload from Excel, CSV or TXT (add or replace all), Excel export, and a switch for the built-in words. See [Using your own words](#using-your-own-words)                                                                                                                                                                                                                                                                    |
 | **Private reveal** | Pass-the-phone gate per player, tap *or* hold-to-reveal, identical-looking cards for every role, armed buttons so a double tap can't reveal the next card, screenshot/recents blocking, auto-hide when the app is backgrounded |
 | **Round flow** | Clue phase (optional 15–60 s per clue, re-run laps) → discussion timer (30 s–2 min or unlimited, pause/resume/+30 s) → secret ballot (pass the phone, change pick, lock in, progress dots, no early results) → dramatic tally → role reveal → final guess (multiple choice or typed with typo tolerance + "close enough" override) → winner → scoreboard → next round |
 | **Ties** | Revote between tied players (default) or random pick; with several places, the clear winners are out and only the players tied for the last place(s) revote for what is left. A tied revote is broken randomly (only among the tied), so games never loop. If everyone abstains, nobody is out and that vote is used up |
@@ -56,6 +68,37 @@ Everyone secretly gets the same word — except the Imposter. Pass the phone, pe
 | **Feel** | "Paper Party" theme in light, dark or system, with a switch on Home, custom display font, animations that respect reduced motion, synthesized sound effects + optional music, haptics — all toggleable |
 | **Typing** | Text fields stay above the on-screen keyboard (edge-to-edge Android 15 included): player names, category editor, import, typed final guess |
 | **Accessibility** | 48 dp touch targets, screen-reader labels/roles, dynamic type with capped display sizes, colour never the only signal, reduced-motion support |
+
+## Using your own words
+
+Everything is on the **Categories** screen. You can type words in with **New category**, or upload a file.
+
+**Upload a file**
+
+1. Tap **Download Excel template** (or **TXT template**) if you are starting fresh. The template has sample words and short instructions.
+2. Fill it in on a phone or computer. Put the topic under **Category** and the secret word under **Word**. Emoji, Difficulty (easy, medium or hard) and Similar Words are optional.
+3. Tap **Upload Excel / TXT** and pick your `.xlsx`, `.csv` or `.txt` file. The app shows each topic and how many words it will bring in.
+4. Choose what happens to your current words, then save:
+   - **Add** keeps every word you have and adds the new ones.
+   - **Replace all** deletes your own categories and switches the built-in words off, so games use only the words in the file. Deleted categories can't be brought back, so export them first if you might want them.
+
+Good to know:
+
+- You can type a category once and leave the cells below it blank, or merge them.
+- A category named like a built-in topic, such as Food, joins that topic. Words already in it are not repeated.
+- Every topic in the file is switched on, ready for the next game.
+- Each word can be up to 40 characters. There is room for 100 categories of your own with up to 1,000 words each, and a limit on the total size. The app tells you if some words won't fit.
+
+**Export words**
+
+- **Export Excel** saves only your own categories.
+- **Export all words** saves every word in play, including the built-in ones when they are switched on. Whoever opens the file will see the secret words. Edit it and upload it with **Replace all** to change the whole list.
+
+On a phone, you can save a file in a folder or send it to another app.
+
+**Built-in words switch**
+
+Under **Topics in play**, turn **Built-in words** off to play with only your own words, and back on at any time. You need at least one word of your own first. **Online rooms always use the built-in words**, whatever you upload or switch off.
 
 ## Quick start
 
@@ -117,7 +160,7 @@ IMPOSTER_KEY_PASSWORD=…
 ## Testing
 
 ```bash
-npm test          # 310 tests across 20 suites
+npm test          # all Jest suites
 npm run verify    # typecheck + lint + format check + tests
 ```
 
@@ -193,7 +236,7 @@ Edit `src/data/words/categories/<category>.ts`:
 
 Players choose which topics each round draws from in the topic picker (**Game settings → Category**, also reachable from **Categories → Choose topics**), stored as `categoryId` / `excludedCategories` / `customInRandom` in the game config. There is deliberately only one topic selector.
 
-Players can also create categories in-app (Categories → New category).
+Players can also add categories in the app, by typing or by uploading a file: see [Using your own words](#using-your-own-words).
 
 ## Adding a game mode
 

@@ -1,7 +1,7 @@
+import { DIFFICULTIES, type Difficulty } from '../data/words/types';
 import { DEFAULT_GAME_CONFIG, sanitizeConfig } from '../game/engine/config';
 import { randomId } from '../game/engine/seed';
 import {
-  charLength,
   cleanText,
   clampLength,
   MAX_CATEGORY_NAME_LENGTH,
@@ -9,6 +9,7 @@ import {
   MAX_WORD_LENGTH,
   normalizeKey,
 } from '../game/engine/text';
+import { RANDOM_CATEGORY } from '../data/words/categories';
 import { MAX_PLAYERS } from '../game/modes';
 import type { GameConfig, Player } from '../game/types';
 import { STORAGE_KEYS } from '../storage/storage';
@@ -53,12 +54,61 @@ export const CUSTOM_PREFIX = 'custom:';
 export const MAX_CUSTOM_WORDS = 1000;
 export const MAX_CUSTOM_CATEGORIES = 100;
 
+/** Optional extras for one word, from the spreadsheet's Difficulty and Similar Words columns. */
+export interface WordDetail {
+  difficulty?: Difficulty;
+  related?: string[];
+}
+
 export interface CustomCategory {
   id: string;
   name: string;
   emoji: string;
   words: string[];
+  /** Keyed by the word's normalizeKey; only words that have extras are listed. */
+  details?: Record<string, WordDetail>;
   updatedAt: number;
+}
+
+/** A single emoji (joined ones such as 👩‍🚒 and flags included), or null. */
+export function cleanEmoji(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const emoji = raw.trim();
+  const points = Array.from(emoji);
+  if (points.length === 0 || points.length > 8 || /[\s\x21-\x7e]/.test(emoji)) return null;
+  const joined = points.some((c) => c === '\u200d' || (c >= '\u{1F3FB}' && c <= '\u{1F3FF}'));
+  return points.length <= 2 || joined ? emoji : null;
+}
+
+const MAX_RELATED = 10;
+
+/** A word's extras. Checks own keys only, so the word "Constructor" isn't mistaken for a built-in property. */
+export function detailOf(details: Record<string, WordDetail> | undefined, key: string): WordDetail | undefined {
+  return details && Object.prototype.hasOwnProperty.call(details, key) ? details[key] : undefined;
+}
+
+/** Keeps valid extras for the given words only. */
+export function sanitizeDetails(raw: unknown, words: readonly string[]): Record<string, WordDetail> {
+  const out: Record<string, WordDetail> = {};
+  if (!isRecord(raw)) return out;
+  for (const word of words) {
+    const key = normalizeKey(word);
+    const item = Object.prototype.hasOwnProperty.call(raw, key) ? raw[key] : undefined;
+    if (!isRecord(item) || key === '__proto__') continue;
+    const difficulty = DIFFICULTIES.find((d) => d === item.difficulty);
+    const related = cleanWordList(Array.isArray(item.related) ? item.related : [])
+      .filter((r) => normalizeKey(r) !== key)
+      .slice(0, MAX_RELATED);
+    if (!difficulty && related.length === 0) continue;
+    out[key] = { ...(difficulty ? { difficulty } : {}), ...(related.length > 0 ? { related } : {}) };
+  }
+  return out;
+}
+
+/** Spread into a category: `details` is left out entirely when no word has extras. */
+export function detailsPatch(raw: unknown, words: readonly string[]): Pick<CustomCategory, 'details'> {
+  const details = sanitizeDetails(raw, words);
+  return Object.keys(details).length > 0 ? { details } : {};
 }
 
 /** Cleans a word list: trimmed, length-limited, de-duplicated (case-insensitive), non-empty. */
@@ -97,11 +147,13 @@ export function sanitizeCustomCategories(raw: unknown): CustomCategory[] {
       typeof item.id === 'string' && item.id.startsWith(CUSTOM_PREFIX) ? item.id : `${CUSTOM_PREFIX}${randomId()}`;
     if (ids.has(id)) id = `${CUSTOM_PREFIX}${randomId()}`;
     ids.add(id);
+    const words = cleanWordList(Array.isArray(item.words) ? item.words : []);
     out.push({
       id,
       name,
-      emoji: typeof item.emoji === 'string' && charLength(item.emoji) <= 2 && item.emoji.length > 0 ? item.emoji : '✨',
-      words: cleanWordList(Array.isArray(item.words) ? item.words : []),
+      emoji: cleanEmoji(item.emoji) ?? '✨',
+      words,
+      ...detailsPatch(item.details, words),
       updatedAt: typeof item.updatedAt === 'number' ? item.updatedAt : 0,
     });
     if (out.length >= MAX_CUSTOM_CATEGORIES) break;
@@ -116,16 +168,42 @@ export const customCategoriesStore = createPersistentStore(
 );
 export const useCustomCategories = () => useStore(customCategoriesStore);
 
+/* --------------------------------- word bank -------------------------------- */
+
+/** Whether games use the built-in words as well, or only the player's own categories. */
+export interface WordBankChoice {
+  builtIns: boolean;
+}
+
+export const wordBankStore = createPersistentStore(
+  STORAGE_KEYS.wordBank,
+  (raw): WordBankChoice => ({ builtIns: !(isRecord(raw) && raw.builtIns === false) }),
+  (): WordBankChoice => ({ builtIns: true }),
+);
+export const useWordBank = () => useStore(wordBankStore);
+
+/** Built-in words stay on if there is nothing else to play with. */
+export function usesBuiltIns(choice: WordBankChoice, custom: readonly Pick<CustomCategory, 'words'>[]): boolean {
+  return choice.builtIns || !custom.some((c) => c.words.length > 0);
+}
+
+/** Switches the built-in words on or off and ticks every topic, so nothing points at a missing one. */
+export function setBuiltIns(on: boolean) {
+  wordBankStore.set({ builtIns: on });
+  updateGameConfig({ categoryId: RANDOM_CATEGORY, excludedCategories: [], customInRandom: true });
+}
+
 /** A unique display name: "My Friends", "My Friends (2)", … */
 export function uniqueCategoryName(name: string, existing: readonly CustomCategory[], ignoreId?: string): string {
-  const base = clampLength(cleanText(name), MAX_CATEGORY_NAME_LENGTH - 4);
+  const base = clampLength(cleanText(name), MAX_CATEGORY_NAME_LENGTH);
   const taken = new Set(existing.filter((c) => c.id !== ignoreId).map((c) => normalizeKey(c.name)));
   if (!taken.has(normalizeKey(base))) return base;
   for (let i = 2; i < 1000; i++) {
-    const candidate = `${base} (${i})`;
+    const suffix = ` (${i})`;
+    const candidate = `${clampLength(base, MAX_CATEGORY_NAME_LENGTH - suffix.length).trim()}${suffix}`;
     if (!taken.has(normalizeKey(candidate))) return candidate;
   }
-  return `${base} ${randomId()}`;
+  return `${clampLength(base, 16)} ${randomId()}`;
 }
 
 export function createCustomCategory(name: string, words: string[] = [], emoji = '✨'): CustomCategory {
@@ -145,11 +223,14 @@ export function updateCustomCategory(id: string, patch: Partial<Omit<CustomCateg
   customCategoriesStore.set((list) =>
     list.map((c) => {
       if (c.id !== id) return c;
+      const { details, ...rest } = c;
+      const words = patch.words !== undefined ? cleanWordList(patch.words) : c.words;
       return {
-        ...c,
+        ...rest,
         ...patch,
         name: patch.name !== undefined ? uniqueCategoryName(patch.name, list, id) : c.name,
-        words: patch.words !== undefined ? cleanWordList(patch.words) : c.words,
+        words,
+        ...detailsPatch(patch.details ?? details, words),
         updatedAt: Date.now(),
       };
     }),
@@ -158,6 +239,8 @@ export function updateCustomCategory(id: string, patch: Partial<Omit<CustomCateg
 
 export function deleteCustomCategory(id: string) {
   customCategoriesStore.set((list) => list.filter((c) => c.id !== id));
+  // With no own words left, games go back to the built-in ones.
+  if (!wordBankStore.get().builtIns && !customCategoriesStore.get().some((c) => c.words.length > 0)) setBuiltIns(true);
   // A deleted category can no longer be the selected one.
   if (configStore.get().categoryId === id) updateGameConfig({ categoryId: DEFAULT_GAME_CONFIG.categoryId });
 }

@@ -243,7 +243,7 @@ describe('app UI', () => {
     await renderApp('/categories');
     // No duplicate presets or per-topic switches here any more.
     expect(screen.queryByTestId('preset-everyday')).toBeNull();
-    expect(screen.queryAllByRole('switch')).toHaveLength(0);
+    expect(screen.queryAllByRole('switch')).toHaveLength(1); // only "Built-in words"
     expect(screen.getByTestId('categories-topics')).toBeTruthy();
     expect(screen.getByText(/^28 of 28 topics on$/)).toBeTruthy();
     await press('categories-topics', 600);

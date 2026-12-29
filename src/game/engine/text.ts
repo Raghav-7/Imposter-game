@@ -9,6 +9,8 @@ export function cleanText(input: string): string {
 
 /** Key used to detect duplicate names/words: case-, accent- and spacing-insensitive. */
 export function normalizeKey(input: string): string {
+  // Plain English text needs no accent handling; this keeps large word lists quick.
+  if (/^[\x20-\x7e]*$/.test(input)) return cleanText(input).toLowerCase();
   return cleanText(input)
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')

@@ -241,17 +241,48 @@ export const en = {
   'categories.import': 'Upload Excel / TXT',
   'categories.csvTemplate': 'Download Excel template',
   'categories.txtTemplate': 'TXT template',
-  'categories.csvTemplateTitle': 'Imposter Party Excel template',
-  'categories.txtTemplateTitle': 'Imposter Party TXT word list',
   'categories.csvCopied': 'Template ready! Save or open it in Excel / Google Sheets.',
-  'categories.exportMessage': 'Imposter Party words (.xlsx)',
   'categories.importTitle': 'Upload Excel or TXT',
-  'categories.importHint': 'Choose an edited .xlsx, .csv, or .txt file from your phone.',
-  'categories.importSteps':
-    '1. Tap "Download Excel template" (or TXT) and open it on your phone or PC.\n2. Edit words or type a new Category name — new categories are created automatically.\n3. Tap "Pick a file" below, check the split preview, and tap "Save categories".',
-  'categories.importPlaceholder': 'Category,Emoji,Word\nOffice Jokes,💼,Coffee Machine\nMy New List,🎉,Party Popper',
-  'categories.importPaste': 'Pick Excel / TXT file',
   'categories.importFile': 'Pick Excel / TXT file',
+  'home.wordCountOwn': '{words} of your own words · {categories} categories',
+  'categories.importSteps':
+    '1. Pick an Excel (.xlsx, .csv) or TXT file. Use the template if you are starting fresh.\n2. Check the topics and word counts shown here.\n3. Choose whether to add the words or replace everything.',
+  'categories.importInvalid':
+    'No words found in that file. Use an Excel or CSV file with Category and Word columns, or a TXT word list.',
+  'categories.fileHint': 'Edit your words on a phone or computer, then upload the file.',
+  'categories.importMode': 'What should happen to your current words?',
+  'categories.mode.add': 'Add',
+  'categories.mode.replace': 'Replace all',
+  'categories.mode.add.hint':
+    'Keeps every word you have now and adds the new ones. A topic with the same name, like Food, gets the extra words.',
+  'categories.mode.replace.hint':
+    'Games will use only the words in this file. Your own categories are deleted, and the built-in words are switched off until you turn them back on.',
+  'categories.replaceTitle': 'Replace all words?',
+  'categories.replaceBody_one':
+    'Your own category will be deleted, and only the words in this file will be used. This cannot be undone.',
+  'categories.replaceBody_other':
+    'Your {count} own categories will be deleted, and only the words in this file will be used. This cannot be undone.',
+  'categories.replaceBodyEmpty':
+    'Only the words in this file will be used. You can turn the built-in words back on at any time.',
+  'categories.replaceDo': 'Replace all',
+  'categories.previewReplace': '{count} topics · {words} words will replace everything',
+  'categories.leftOut': "{words} words don't fit and will be left out. Try a smaller file.",
+  'categories.shortened': '{words} long words will be cut to 40 characters.',
+  'categories.noNewWords': 'You already have all of these words.',
+  'categories.builtIns': 'Built-in words',
+  'categories.builtIns.on': 'On. Games use the built-in words and your own.',
+  'categories.builtIns.off':
+    'Off. Games on this phone use only your own words. Online rooms still use the built-in ones.',
+  'categories.builtIns.needOwn': 'Add your own words first to play without the built-in ones.',
+  'categories.exportAll': 'Export all words',
+  'categories.exportAllTitle': 'Export every word?',
+  'categories.exportAllBody':
+    'The file lists every secret word, built-in ones too, so whoever opens it will see them. Edit it, then upload it with "Replace all" to change the whole word list.',
+  'categories.saveTitle': 'Where should the file go?',
+  'categories.saveToPhone': 'Save in a folder',
+  'categories.shareFile': 'Send or open in an app',
+  'categories.saved': 'Saved as {name}',
+  'settings.importData': 'Import from a file',
   'categories.importDo': 'Save categories',
   'categories.importFileSelected': 'Selected: {name}',
   'categories.previewTitle': 'Ready to save: {newCount} new · {updateCount} updated · +{words} words',
@@ -259,9 +290,6 @@ export const en = {
   'categories.previewUpdate': '+{count} new',
   'categories.importDone_one': 'Saved {count} category',
   'categories.importDone_other': 'Saved {count} categories',
-  'categories.importInvalid':
-    'Could not read that file. Use an Excel (.xlsx / .csv) file with Category and Word columns, or a simple TXT word list.',
-  'categories.fileHint': 'Supports .xlsx, .csv, and .txt files — new categories are created automatically.',
 
   'editor.newTitle': 'New category',
   'editor.editTitle': 'Edit category',
@@ -720,7 +748,6 @@ export const en = {
   'settings.keepAwake': 'Keep screen on during games',
   'settings.data': 'Your data',
   'settings.exportData': 'Export players, categories & settings',
-  'settings.importData': 'Import from text',
   'settings.resetStats': 'Reset statistics',
   'settings.resetStatsTitle': 'Are you sure?',
   'settings.resetStatsBody': 'All statistics will be erased. This cannot be undone.',
@@ -731,7 +758,6 @@ export const en = {
     'Offline games need no internet, accounts, ads, or tracking. Internet is only used for Online Multiplayer and optional updates.',
   'settings.version': 'Version {version}',
   'settings.importDone': 'Imported! {categories} categories, {players} players.',
-  'settings.exportShare': 'Imposter Party backup',
 } as const;
 
 export type TranslationKey = keyof typeof en;

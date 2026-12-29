@@ -39,7 +39,7 @@ describe('Real Excel (.xlsx) and TXT template export & import', () => {
     const parsed = parseExcelWorkbook(b64, 'base64');
     expect(parsed?.categories).toEqual([
       { name: 'Trips', emoji: '✨', words: ['Goa', 'Ooty', 'Manali'] },
-      { name: 'Food', emoji: '✨', words: ['Biryani', 'Dosa'] },
+      { name: 'Food', emoji: '🍕', words: ['Biryani', 'Dosa'] },
     ]);
   });
 
@@ -62,9 +62,9 @@ describe('Real Excel (.xlsx) and TXT template export & import', () => {
     ].join('\n');
     const parsedCustom = parseAnyTextImport(custom);
     expect(parsedCustom?.categories).toEqual([
-      { name: 'Movies', emoji: '✨', words: ['Inception', 'Interstellar'] },
+      { name: 'Movies', emoji: '🎬', words: ['Inception', 'Interstellar'] },
       { name: 'Snacks', emoji: '✨', words: ['Samosa', 'Pani Puri', 'Vada'] },
-      { name: 'Sports', emoji: '✨', words: ['Cricket', 'Football'] },
+      { name: 'Sports', emoji: '⚽', words: ['Cricket', 'Football'] },
     ]);
   });
 });

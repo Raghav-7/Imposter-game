@@ -103,7 +103,7 @@ describe('Excel CSV template export & import', () => {
     // 2. Semicolon-separated regional Excel CSV with header aliases
     const semi = ['Topic;Item', 'Cricket;Yorker', 'Cricket;Googly'].join('\n');
     expect(parseCsvCategories(semi)?.categories).toEqual([
-      { name: 'Cricket', emoji: '✨', words: ['Yorker', 'Googly'] },
+      { name: 'Cricket', emoji: '🏏', words: ['Yorker', 'Googly'] },
     ]);
 
     // 3. Column-per-category Excel matrix (non-tech users put one category per column!)

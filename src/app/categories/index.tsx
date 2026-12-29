@@ -1,20 +1,20 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '../../components/AppText';
 import { Button } from '../../components/Button';
-import { Card, ListRow, SectionTitle } from '../../components/controls';
+import { Card, ListRow, SectionTitle, ToggleRow } from '../../components/controls';
 import { ImportSheet } from '../../components/ImportSheet';
-import { toast } from '../../components/Overlay';
+import { choose, confirm, toast } from '../../components/Overlay';
 import { Screen } from '../../components/Screen';
 import { enabledTopicIds } from '../../game';
 import { useT } from '../../localization';
-import { useCustomCategories, useGameConfig } from '../../state/appData';
+import { setBuiltIns, useCustomCategories, useGameConfig, usesBuiltIns, useWordBank } from '../../state/appData';
 import { buildExcelWorkbookBase64, buildTxtTemplate } from '../../state/excelBackup';
-import { saveAndShareExcel, saveAndShareTextFile } from '../../state/fileIO';
-import { useWordSource } from '../../state/wordSource';
+import { saveExcel, saveTextFile, type SaveTarget } from '../../state/fileIO';
+import { exportableCategories, useWordSource } from '../../state/wordSource';
 import { RADIUS, SPACE, usePalette } from '../../theme';
 import { safeBack } from '../../utils/navigation';
 
@@ -27,33 +27,45 @@ export default function CategoriesScreen() {
   const source = useWordSource();
   const enabledCount = enabledTopicIds(config, source.categories).length;
 
-  const downloadExcelTemplate = async () => {
+  const bank = useWordBank();
+  const builtIns = usesBuiltIns(bank, custom);
+  const hasOwnWords = custom.some((c) => c.words.length > 0);
+
+  /** Asks where to put the file (phones only), then saves or shares it. */
+  const save = async (filename: string, write: (to: SaveTarget) => Promise<boolean>) => {
     try {
-      const base64 = buildExcelWorkbookBase64(custom);
-      await saveAndShareExcel('imposter-party-words-template.xlsx', base64);
-      toast(t('categories.csvCopied'));
+      let to: SaveTarget = 'phone';
+      if (Platform.OS !== 'web') {
+        const choice = await choose(
+          t('categories.saveTitle'),
+          undefined,
+          [
+            { label: t('categories.saveToPhone'), value: 'phone', variant: 'primary' },
+            { label: t('categories.shareFile'), value: 'share', variant: 'secondary' },
+            { label: t('common.cancel'), value: 'cancel', variant: 'ghost' },
+          ],
+          'cancel',
+        );
+        if (choice === 'cancel') return;
+        to = choice === 'phone' ? 'phone' : 'share';
+      }
+      if ((await write(to)) && to === 'phone') toast(t('categories.saved', { name: filename }));
     } catch {
       toast(t('common.error.generic'));
     }
   };
 
-  const downloadTxtTemplate = async () => {
-    try {
-      const content = buildTxtTemplate(custom);
-      await saveAndShareTextFile('imposter-party-words.txt', content);
-      toast(t('categories.csvCopied'));
-    } catch {
-      toast(t('common.error.generic'));
-    }
-  };
+  const excel = (filename: string, categories: Parameters<typeof buildExcelWorkbookBase64>[0]) =>
+    save(filename, (to) => saveExcel(filename, buildExcelWorkbookBase64(categories), to));
 
-  const exportExcel = async () => {
-    try {
-      const base64 = buildExcelWorkbookBase64(custom);
-      await saveAndShareExcel('imposter-party-my-words.xlsx', base64);
-    } catch {
-      toast(t('common.error.generic'));
-    }
+  const exportAll = async () => {
+    const ok = await confirm({
+      title: t('categories.exportAllTitle'),
+      body: t('categories.exportAllBody'),
+      confirmLabel: t('categories.exportAll'),
+      cancelLabel: t('common.cancel'),
+    });
+    if (ok) await excel('imposter-party-all-words.xlsx', exportableCategories(source, custom));
   };
 
   return (
@@ -116,7 +128,7 @@ export default function CategoriesScreen() {
           icon="grid-outline"
           variant="secondary"
           size="md"
-          onPress={() => void downloadExcelTemplate()}
+          onPress={() => void excel('imposter-party-words-template.xlsx', [])}
           testID="categories-excel-template"
         />
         <View style={styles.tools}>
@@ -126,7 +138,11 @@ export default function CategoriesScreen() {
             variant="ghost"
             size="md"
             style={styles.flex}
-            onPress={() => void downloadTxtTemplate()}
+            onPress={() =>
+              void save('imposter-party-words.txt', (to) =>
+                saveTextFile('imposter-party-words.txt', buildTxtTemplate([]), to),
+              )
+            }
             testID="categories-txt-template"
           />
           <Button
@@ -135,15 +151,32 @@ export default function CategoriesScreen() {
             variant="ghost"
             size="md"
             style={styles.flex}
-            onPress={() => void exportExcel()}
-            disabled={custom.length === 0}
+            onPress={() => void excel('imposter-party-my-words.xlsx', custom)}
+            disabled={!hasOwnWords}
             testID="categories-export"
           />
         </View>
+        <Button
+          label={t('categories.exportAll')}
+          icon="albums-outline"
+          variant="ghost"
+          size="md"
+          onPress={() => void exportAll()}
+          testID="categories-export-all"
+        />
       </View>
 
-      <SectionTitle hint={t('categories.subtitle')}>{t('categories.poolTitle')}</SectionTitle>
+      <SectionTitle hint={builtIns ? t('categories.subtitle') : undefined}>{t('categories.poolTitle')}</SectionTitle>
       <Card style={styles.builtIn}>
+        <ToggleRow
+          icon="📚"
+          label={t('categories.builtIns')}
+          hint={t(`categories.builtIns.${!hasOwnWords ? 'needOwn' : builtIns ? 'on' : 'off'}`)}
+          value={builtIns}
+          onChange={setBuiltIns}
+          disabled={!hasOwnWords}
+          testID="categories-built-ins"
+        />
         <ListRow
           icon="checkbox-outline"
           label={t('category.poolEdit')}

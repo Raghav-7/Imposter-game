@@ -51,6 +51,8 @@ export interface WordEntry {
   word: string;
   categoryId: string;
   difficulty: Difficulty;
+  /** Player-made words without a difficulty: they come up at every setting. */
+  anyDifficulty?: boolean;
   related: string[];
   tags: string[];
 }

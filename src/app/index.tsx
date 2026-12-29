@@ -13,6 +13,7 @@ import { Screen } from '../components/Screen';
 import { BUILT_IN_CATEGORIES, totalBuiltInWords } from '../data/words';
 import type { GameState } from '../game/types';
 import { useT } from '../localization';
+import { useCustomCategories, usesBuiltIns, useWordBank } from '../state/appData';
 import { discardSavedGame, getGameState, loadSavedGame, resumeGame } from '../state/gameStore';
 import { updateSettings, useSettings } from '../state/settings';
 import { RADIUS, SPACE, usePalette } from '../theme';
@@ -25,6 +26,8 @@ export default function HomeScreen() {
   const p = usePalette();
   const settings = useSettings();
   const { isUpdatePending } = Updates.useUpdates();
+  const custom = useCustomCategories();
+  const ownWordsOnly = !usesBuiltIns(useWordBank(), custom);
   const [saved, setSaved] = useState<GameState | null>(null);
   const checkedSave = useRef(false);
   const isLight = p.scheme === 'light';
@@ -249,7 +252,12 @@ export default function HomeScreen() {
       </FadeIn>
 
       <AppText variant="caption" tone="faint" align="center" style={styles.footer}>
-        {t('home.wordCount', { count: WORD_COUNT.toLocaleString(), categories: BUILT_IN_CATEGORIES.length })}
+        {ownWordsOnly
+          ? t('home.wordCountOwn', {
+              words: custom.reduce((n, c) => n + c.words.length, 0).toLocaleString(),
+              categories: custom.length,
+            })
+          : t('home.wordCount', { count: WORD_COUNT.toLocaleString(), categories: BUILT_IN_CATEGORIES.length })}
       </AppText>
     </Screen>
   );

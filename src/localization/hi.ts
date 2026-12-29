@@ -213,17 +213,47 @@ export const hi: Dictionary = {
   'categories.import': 'Excel / TXT अपलोड',
   'categories.csvTemplate': 'Excel टेम्पलेट डाउनलोड करें',
   'categories.txtTemplate': 'TXT टेम्पलेट',
-  'categories.csvTemplateTitle': 'Imposter Party Excel टेम्पलेट',
-  'categories.txtTemplateTitle': 'Imposter Party TXT शब्द सूची',
   'categories.csvCopied': 'टेम्पलेट तैयार है! Excel या Google Sheets में खोलें या सेव करें।',
-  'categories.exportMessage': 'Imposter Party शब्द (.xlsx)',
   'categories.importTitle': 'Excel या TXT अपलोड करें',
-  'categories.importHint': 'अपने फोन से एडिट की गई .xlsx, .csv, या .txt फ़ाइल चुनें।',
-  'categories.importSteps':
-    '1. "Excel टेम्पलेट डाउनलोड करें" (या TXT) दबाओ और फोन या PC पर खोलो।\n2. शब्द बदलो या नया नाम लिखो — नई कैटेगरी अपने आप बन जाएगी।\n3. नीचे "फ़ाइल चुनें" दबाओ, प्रीव्यू देखो और "कैटेगरी सेव करो" दबाओ।',
-  'categories.importPlaceholder': 'Category,Emoji,Word\nOffice Jokes,💼,Coffee Machine\nMy New List,🎉,Party Popper',
-  'categories.importPaste': 'Excel / TXT फ़ाइल चुनें',
   'categories.importFile': 'Excel / TXT फ़ाइल चुनें',
+  'home.wordCountOwn': 'तुम्हारे {words} शब्द · {categories} कैटेगरी',
+  'categories.importSteps':
+    '1. Excel (.xlsx, .csv) या TXT फ़ाइल चुनो। नई शुरुआत के लिए टेम्पलेट इस्तेमाल करो।\n2. यहाँ दिख रहे टॉपिक और शब्दों की गिनती देखो।\n3. चुनो कि शब्द जोड़ने हैं या सब कुछ बदलना है।',
+  'categories.importInvalid':
+    'इस फ़ाइल में कोई शब्द नहीं मिला। Category और Word कॉलम वाली Excel या CSV फ़ाइल, या TXT शब्द सूची चुनो।',
+  'categories.fileHint': 'फोन या कंप्यूटर पर अपने शब्द बदलो, फिर फ़ाइल अपलोड करो।',
+  'categories.importMode': 'तुम्हारे अभी के शब्दों का क्या करें?',
+  'categories.mode.add': 'जोड़ो',
+  'categories.mode.replace': 'सब बदलो',
+  'categories.mode.add.hint':
+    'अभी के सारे शब्द रहेंगे और नए जुड़ जाएँगे। Food जैसे एक ही नाम वाले टॉपिक में नए शब्द जुड़ेंगे।',
+  'categories.mode.replace.hint':
+    'गेम में सिर्फ़ इस फ़ाइल के शब्द आएँगे। तुम्हारी अपनी कैटेगरी हट जाएँगी, और बिल्ट-इन शब्द तब तक बंद रहेंगे जब तक तुम उन्हें चालू न करो।',
+  'categories.replaceTitle': 'सारे शब्द बदलें?',
+  'categories.replaceBody_one':
+    'तुम्हारी अपनी कैटेगरी हट जाएगी और सिर्फ़ इस फ़ाइल के शब्द इस्तेमाल होंगे। यह वापस नहीं हो सकता।',
+  'categories.replaceBody_other':
+    'तुम्हारी {count} कैटेगरी हट जाएँगी और सिर्फ़ इस फ़ाइल के शब्द इस्तेमाल होंगे। यह वापस नहीं हो सकता।',
+  'categories.replaceBodyEmpty': 'सिर्फ़ इस फ़ाइल के शब्द इस्तेमाल होंगे। बिल्ट-इन शब्द कभी भी वापस चालू कर सकते हो।',
+  'categories.replaceDo': 'सब बदलो',
+  'categories.previewReplace': '{count} टॉपिक · {words} शब्द सब कुछ बदल देंगे',
+  'categories.leftOut': '{words} शब्दों की जगह नहीं है, वे छूट जाएँगे। छोटी फ़ाइल आज़माओ।',
+  'categories.shortened': '{words} लंबे शब्द 40 अक्षरों तक काटे जाएँगे।',
+  'categories.noNewWords': 'ये सारे शब्द तुम्हारे पास पहले से हैं।',
+  'categories.builtIns': 'बिल्ट-इन शब्द',
+  'categories.builtIns.on': 'चालू। गेम में बिल्ट-इन और तुम्हारे अपने शब्द आएँगे।',
+  'categories.builtIns.off':
+    'बंद। इस फोन के गेम में सिर्फ़ तुम्हारे शब्द आएँगे। ऑनलाइन रूम में बिल्ट-इन शब्द ही आते हैं।',
+  'categories.builtIns.needOwn': 'बिल्ट-इन शब्दों के बिना खेलने के लिए पहले अपने शब्द जोड़ो।',
+  'categories.exportAll': 'सारे शब्द एक्सपोर्ट करो',
+  'categories.exportAllTitle': 'सारे शब्द एक्सपोर्ट करें?',
+  'categories.exportAllBody':
+    'फ़ाइल में बिल्ट-इन समेत हर सीक्रेट शब्द होगा, इसलिए जो इसे खोलेगा वह सब देख लेगा। इसे बदलो, फिर पूरी सूची बदलने के लिए "सब बदलो" से अपलोड करो।',
+  'categories.saveTitle': 'फ़ाइल कहाँ रखें?',
+  'categories.saveToPhone': 'फ़ोल्डर में सेव करो',
+  'categories.shareFile': 'किसी ऐप में भेजो या खोलो',
+  'categories.saved': '{name} नाम से सेव हुई',
+  'settings.importData': 'फ़ाइल से इम्पोर्ट करो',
   'categories.importDo': 'कैटेगरी सेव करो',
   'categories.importFileSelected': 'चुनी गई फ़ाइल: {name}',
   'categories.previewTitle': 'सेव करने के लिए तैयार: {newCount} नई · {updateCount} अपडेट · +{words} शब्द',
@@ -231,9 +261,6 @@ export const hi: Dictionary = {
   'categories.previewUpdate': '+{count} नए',
   'categories.importDone_one': '{count} कैटेगरी सेव हुई',
   'categories.importDone_other': '{count} कैटेगरी सेव हुईं',
-  'categories.importInvalid':
-    'यह फ़ाइल पढ़ी नहीं जा सकी। Category और Word कॉलम वाली Excel (.xlsx / .csv) फ़ाइल या सरल TXT सूची चुनें।',
-  'categories.fileHint': '.xlsx, .csv और .txt फ़ाइल सपोर्टेड हैं — नई कैटेगरी अपने आप बन जाती हैं।',
 
   'editor.newTitle': 'नई कैटेगरी',
   'editor.editTitle': 'कैटेगरी एडिट करो',
@@ -563,7 +590,6 @@ export const hi: Dictionary = {
   'settings.keepAwake': 'गेम के दौरान स्क्रीन ऑन रखो',
   'settings.data': 'तुम्हारा डेटा',
   'settings.exportData': 'प्लेयर्स, कैटेगरी और सेटिंग्स एक्सपोर्ट करो',
-  'settings.importData': 'टेक्स्ट से इम्पोर्ट करो',
   'settings.resetStats': 'स्टैट्स रीसेट करो',
   'settings.resetStatsTitle': 'पक्का?',
   'settings.resetStatsBody': 'सारे स्टैट्स मिट जाएँगे। ये वापस नहीं होगा।',
@@ -574,7 +600,6 @@ export const hi: Dictionary = {
     'ऑफ़लाइन गेम्स में कोई इंटरनेट, अकाउंट, ऐड या ट्रैकिंग नहीं। इंटरनेट सिर्फ़ ऑनलाइन मल्टीप्लेयर और वैकल्पिक अपडेट्स के लिए इस्तेमाल होता है।',
   'settings.version': 'वर्ज़न {version}',
   'settings.importDone': 'इम्पोर्ट हो गया! {categories} कैटेगरी, {players} प्लेयर्स।',
-  'settings.exportShare': 'Imposter Party बैकअप',
 
   'category.tamil_nadu': 'तमिलनाडु',
   'category.tamil_movies': 'तमिल फ़िल्में',

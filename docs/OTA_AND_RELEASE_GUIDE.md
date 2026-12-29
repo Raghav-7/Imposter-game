@@ -1,12 +1,12 @@
 # OTA Updates & Android Release Guide
 
-## Current Configuration (v2.2.0 / versionCode 7)
+## Current Configuration (v2.3.0 / versionCode 8)
 
 - **`expo-updates`** installed and configured in `app.json` plugins.
 - **`expo-secure-store`** installed for online session token storage.
 - **`eas.json`** defines `development`, `preview` (APK), and `production` (AAB) channels.
 - **`app.json`:**
-  - `version: "2.2.0"`, `android.versionCode: 7`, `ios.buildNumber: "7"`
+  - `version: "2.3.0"`, `android.versionCode: 8`, `ios.buildNumber: "8"`
   - `runtimeVersion: { "policy": "appVersion" }`
   - `updates: { "enabled": true, "checkAutomatically": "ON_LOAD", "fallbackToCacheTimeout": 0 }`
   - `plugins/withOfflineRelease` removed from `app.json` so release builds permit `android.permission.INTERNET` for Online Multiplayer and best-effort OTA checks.
@@ -35,10 +35,10 @@
 
 ```bash
 npm run build:android
-```
+  ```
 
 - Uses `credentials/signing.properties` (never committed, same SHA-256 keystore identity `ad40f8a8...`).
-- Output: `dist/ImposterParty-2.2.0.apk` (distinct filename — never overwrites v1.4.0).
+- Output: `dist/ImposterParty-2.3.0.apk` (distinct filename — never overwrites v1.4.0).
 - Verifies package name `com.imposterparty.game`, `versionName`, `versionCode`, and signer SHA-256 before copying.
 - **Check the signer before sharing an APK.** It must be `ad40f8a8...` (`CN=Imposter Party`). An APK signed `CN=Android Debug` can't update an existing install and must not be released.
 - Published APKs are on the [GitHub releases page](https://github.com/Raghav-7/Imposter-game/releases).

@@ -124,7 +124,7 @@ export function pickWord(
     if (candidates.length === 0) return { ok: false, error: 'needsTwoWords' };
   }
 
-  candidates = preferNonEmpty(candidates, (w) => w.difficulty === config.difficulty);
+  candidates = preferNonEmpty(candidates, fitsDifficulty(config.difficulty));
   const recent = new Set(options.recentKeys ?? []);
   candidates = preferNonEmpty(candidates, (w) => !recent.has(w.key));
 
@@ -178,10 +178,12 @@ function otherTopicWord(
   const key = normalizeKey(chosen.word);
   const words = preferNonEmpty(
     category.words.filter((w) => normalizeKey(w.word) !== key),
-    (w) => w.difficulty === difficulty,
+    fitsDifficulty(difficulty),
   );
   return pick(rng, words)?.word ?? null;
 }
+
+const fitsDifficulty = (d: Difficulty) => (w: WordEntry) => !!w.anyDifficulty || w.difficulty === d;
 
 function preferNonEmpty<T>(items: T[], predicate: (item: T) => boolean): T[] {
   const filtered = items.filter(predicate);

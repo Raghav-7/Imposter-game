@@ -1,12 +1,12 @@
 import { normalizeKey } from '../game/engine/text';
-import { cleanWordList, sanitizeCustomCategories, type CustomCategory } from './appData';
+import { cleanWordList, type CustomCategory } from './appData';
 import type { Backup } from './backup';
+import { collectRows, WordCollector } from './wordRows';
 
 /** UTF-8 BOM helps Microsoft Excel open emoji and Unicode (Hindi/Tamil) correctly. */
 const CSV_BOM = '\uFEFF';
-const DEFAULT_EMOJI = '✨';
-const MAX_CSV_CHARS = 200_000;
-const MAX_CSV_ROWS = 5_000;
+const MAX_CSV_CHARS = 5_000_000;
+const MAX_CSV_ROWS = 100_000;
 
 function escapeCsvCell(value: string): string {
   // Defuse spreadsheet formula injection (=, +, -, @, tab, CR) when opening in Excel.
@@ -15,15 +15,13 @@ function escapeCsvCell(value: string): string {
   return safe;
 }
 
-/** Auto-detects delimiter from the first non-comment line: TAB (Excel paste), `;` (EU CSV), or `,` (CSV). */
+/** Finds the separator from the first line that has one: TAB (Excel paste), `;` (EU CSV), or `,` (CSV). */
 function detectDelimiter(input: string): ',' | '\t' | ';' {
-  const sample = input
-    .replace(/^\uFEFF/, '')
-    .split(/\r?\n/)
-    .find((line) => {
-      const t = line.trim();
-      return t.length > 0 && !t.startsWith('#');
-    });
+  const lines = input
+    .slice(0, 20_000)
+    .split(/\r\n|\r|\n/)
+    .filter((line) => line.trim() && !/^#+(\s|$)/.test(line.trim()));
+  const sample = lines.find((line) => /[\t;,]/.test(line));
   if (!sample) return ',';
   let tabs = 0;
   let commas = 0;
@@ -95,20 +93,8 @@ export function parseCsvRows(input: string, delimiter?: ',' | '\t' | ';'): strin
     row.push(field);
     rows.push(row);
   }
-  return rows.filter((r) => {
-    const first = (r[0] ?? '').trim();
-    if (first.startsWith('#')) return false;
-    return r.some((cell) => cell.trim().length > 0);
-  });
+  return rows.filter((r) => r.some((cell) => cell.trim().length > 0));
 }
-
-function unquoteFormulaGuard(val: string): string {
-  return /^'[=+\-@\t\r]/.test(val) ? val.slice(1) : val;
-}
-
-const CAT_ALIASES = new Set(['category', 'categories', 'topic', 'topics', 'group', 'category name', 'list']);
-const WORD_ALIASES = new Set(['word', 'words', 'item', 'items', 'clue', 'clues', 'entry', 'name']);
-const EMOJI_ALIASES = new Set(['emoji', 'emojis', 'icon', 'emoji optional', 'emoji (optional)']);
 
 /**
  * Generates an Excel-friendly CSV template for custom categories.
@@ -135,77 +121,14 @@ export function buildCsvTemplate(categories: Pick<CustomCategory, 'name' | 'emoj
 }
 
 /**
- * Smart parser for Excel/Google Sheets exports & direct copy-paste:
- * - Auto-detects `,` (CSV), TAB (copied cells from Excel/Sheets), and `;` (regional Excel CSV).
- * - Layout 1 (row list): `Category, Emoji, Word` (any order, optional Emoji, friendly header aliases).
- * - Layout 2 (column-per-category sheet): Row 1 holds category names, rows below hold words under each column.
- * - Ignores blank rows and `#` guide/comment lines.
- * - Automatically splits words by category so brand-new categories are created on import.
+ * Reads CSV and TSV text, including cells pasted from Excel (see collectRows for the layouts).
+ * A single column isn't accepted here; parseAnyTextImport files that as a plain list.
  */
 export function parseCsvCategories(text: string): Backup | null {
   const rows = parseCsvRows(text);
   if (!rows || rows.length < 2) return null;
-
-  const rawHeader = rows[0]!.map((c) => normalizeKey(c.trim()));
-  const catIdx = rawHeader.findIndex((h) => CAT_ALIASES.has(h));
-  const wordIdx = rawHeader.findIndex((h) => WORD_ALIASES.has(h));
-  const emojiIdx = rawHeader.findIndex((h) => EMOJI_ALIASES.has(h));
-
-  const grouped = new Map<string, { name: string; emoji: string | null; words: string[] }>();
-
-  const addWord = (rawCat: string, rawWord: string, rawEmoji = '') => {
-    const name = unquoteFormulaGuard(rawCat.trim());
-    const word = unquoteFormulaGuard(rawWord.trim());
-    const emoji = unquoteFormulaGuard(rawEmoji.trim());
-    if (!name || !word) return;
-    const key = normalizeKey(name);
-    const cur = grouped.get(key);
-    if (cur) {
-      cur.words.push(word);
-      if (!cur.emoji && emoji) cur.emoji = emoji;
-    } else {
-      grouped.set(key, { name, emoji: emoji || null, words: [word] });
-    }
-  };
-
-  if (catIdx >= 0 && wordIdx >= 0) {
-    // Layout 1: Row list (Category / Word / optional Emoji)
-    for (const row of rows.slice(1)) {
-      addWord(row[catIdx] ?? '', row[wordIdx] ?? '', emojiIdx >= 0 ? (row[emojiIdx] ?? '') : '');
-    }
-  } else {
-    // Layout 2: Column-per-category sheet — Row 1 is category headers, rows below are words.
-    // Guard against misreading random 2-column CSVs (`Foo,Bar\n1,2`) by requiring:
-    //  - either >= 2 data rows OR multiple words under the same header, AND
-    //  - headers are non-numeric descriptive names.
-    const headers = rows[0]!.map((h) => h.trim());
-    const body = rows.slice(1);
-    const validCols = headers.filter((h) => h.length > 0 && !/^\d+$/.test(h)).length;
-    const looksLikeMatrix =
-      validCols >= 2 &&
-      body.length >= 2 &&
-      headers.every((h) => h.length === 0 || (!/^\d+$/.test(h) && !/^(foo|bar|baz|col\d+)$/i.test(h)));
-    if (!looksLikeMatrix) return null;
-    for (let col = 0; col < headers.length; col++) {
-      const catName = headers[col] ?? '';
-      if (!catName) continue;
-      for (const row of body) {
-        const word = (row[col] ?? '').trim();
-        if (word) addWord(catName, word);
-      }
-    }
-  }
-
-  const sanitized = sanitizeCustomCategories(
-    Array.from(grouped.values()).map((c) => ({ ...c, emoji: c.emoji ?? DEFAULT_EMOJI })),
-  ).map((c) => ({
-    name: c.name,
-    emoji: c.emoji,
-    words: c.words,
-  }));
-  if (sanitized.length === 0) return null;
-
-  return { app: 'imposter-party', version: 1, categories: sanitized };
+  const out = new WordCollector();
+  return collectRows(rows, out, null) ? out.toBackup() : null;
 }
 
 export interface ImportCategoryPreview {
@@ -227,11 +150,12 @@ export interface ImportSummary {
 /** Previews exactly how an Excel/CSV or JSON backup will be split into new vs updated categories before saving. */
 export function summarizeImport(
   backup: Backup,
-  existing: readonly Pick<CustomCategory, 'name' | 'words'>[],
+  existing: readonly { name: string; words: readonly string[] }[],
+  keyOf: (name: string) => string = normalizeKey,
 ): ImportSummary {
   const byKey = new Map<string, Set<string>>();
   for (const c of existing) {
-    byKey.set(normalizeKey(c.name), new Set(c.words.map((w) => normalizeKey(w))));
+    byKey.set(keyOf(c.name), new Set(c.words.map((w) => normalizeKey(w))));
   }
   let newCategories = 0;
   let updatedCategories = 0;
@@ -240,7 +164,7 @@ export function summarizeImport(
 
   for (const c of backup.categories) {
     const cleaned = cleanWordList(c.words);
-    const key = normalizeKey(c.name);
+    const key = keyOf(c.name);
     const curWords = byKey.get(key);
     if (!curWords) {
       newCategories++;

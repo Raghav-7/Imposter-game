@@ -31,7 +31,10 @@ export default function TopicPicker() {
   const config = useGameConfig();
   const source = useWordSource();
   const all = source.categories;
-  const custom = useCustomCategories();
+  const saved = useCustomCategories();
+  // A category named like a built-in topic is part of that topic, so it has no tile of its own.
+  const custom = saved.filter((c) => all.some((s) => s.id === c.id));
+  const builtIns = all.some((c) => !c.custom);
   const on = new Set(enabledTopicIds(config, all));
   const style = config.categoryId === MIXED_CATEGORY ? 'mixed' : 'random';
 
@@ -49,6 +52,7 @@ export default function TopicPicker() {
   const applyPreset = (preset: CategoryPreset) => {
     haptic('select');
     const off = new Set<string>(presetExclusions(preset));
+    if (!builtIns) return apply(all.map((c) => c.id));
     const customOn = custom.filter((c) => on.has(c.id)).map((c) => c.id);
     apply([...BUILT_IN_CATEGORIES.filter((c) => !off.has(c.id)).map((c) => c.id), ...customOn]);
   };
@@ -71,7 +75,7 @@ export default function TopicPicker() {
           {t('topics.tapHint')}
         </AppText>
         <View style={styles.presetRow} accessibilityLabel={t('categories.presets')}>
-          {PRESETS.map((preset) => (
+          {(builtIns ? PRESETS : (['all'] as const)).map((preset) => (
             <Chip
               key={preset}
               label={t(`categories.preset.${preset}`)}
@@ -133,7 +137,7 @@ export default function TopicPicker() {
         </Pressable>
       </View>
 
-      {CATEGORY_GROUPS.map((group) => (
+      {(builtIns ? CATEGORY_GROUPS : []).map((group) => (
         <View key={group}>
           <SectionTitle>{t(`group.${group}`)}</SectionTitle>
           <View style={styles.grid}>

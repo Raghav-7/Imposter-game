@@ -16,6 +16,7 @@ import { maxImposters, validatePlayers } from '../../game/engine/validation';
 import { MAX_PLAYERS, MIN_PLAYERS } from '../../game/modes';
 import type { Player } from '../../game/types';
 import { haptic } from '../../haptics';
+import { useAnimatedValue } from '../../hooks/useAnimatedValue';
 import { useT } from '../../localization';
 import { rosterStore, useGameConfig, useRoster } from '../../state/appData';
 import { enterSetupPhase, leaveSetup } from '../../state/gameStore';
@@ -30,9 +31,7 @@ export default function PlayersScreen() {
   const config = useGameConfig();
   const [draft, setDraft] = useState('');
   const [draggingId, setDraggingId] = useState<string | null>(null);
-  const dragY = useRef(new Animated.Value(0)).current;
-  const playersRef = useRef(players);
-  playersRef.current = players;
+  const dragY = useAnimatedValue(0);
   const addRef = useRef<TextInput>(null);
   const scrollRef = useRef<ScrollView>(null);
 
@@ -129,7 +128,7 @@ export default function PlayersScreen() {
   };
 
   const reorder = (from: number, to: number) => {
-    const list = playersRef.current;
+    const list = rosterStore.get();
     if (from === to || to < 0 || to >= list.length) return;
     const next = list.slice();
     const [item] = next.splice(from, 1);
@@ -141,8 +140,8 @@ export default function PlayersScreen() {
 
   const makeDragResponder = (index: number, id: string) =>
     PanResponder.create({
-      onStartShouldSetPanResponder: () => playersRef.current.length > 1,
-      onMoveShouldSetPanResponder: () => playersRef.current.length > 1,
+      onStartShouldSetPanResponder: () => rosterStore.get().length > 1,
+      onMoveShouldSetPanResponder: () => rosterStore.get().length > 1,
       onPanResponderGrant: () => {
         haptic('select');
         setDraggingId(id);
@@ -154,7 +153,7 @@ export default function PlayersScreen() {
       onPanResponderRelease: (_, gesture) => {
         const ROW_STEP = TOUCH + 16;
         const delta = Math.round(gesture.dy / ROW_STEP);
-        const target = Math.max(0, Math.min(playersRef.current.length - 1, index + delta));
+        const target = Math.max(0, Math.min(rosterStore.get().length - 1, index + delta));
         dragY.setValue(0);
         setDraggingId(null);
         if (target !== index) reorder(index, target);
