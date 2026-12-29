@@ -5,7 +5,7 @@
 - **Baseline commit (v1.4.0):** `79d4e2abbf3e68d254d229f253b8ae8a4838cac6`
 - **Backup tag (pushed to `origin`):** `backup-v1.4.0-pre-upgrade` → `79d4e2a`
 - **Feature branch (pushed to `origin`):** `feat/imposter-party-v2`
-- `main` and `release-1.4.0` remain **completely untouched**.
+- **Current release:** `main`, tag `v2.2.0`. `release-1.4.0` stays at v1.4.0 as the rollback point.
 
 ### How to Roll Back
 
@@ -30,6 +30,10 @@ Includes:
 - `tests/state/localization.test.ts` — 100% English → Hindi key parity & non-empty check
 - `tests/state/gameStore.test.ts`, `state.test.ts`
 - `tests/ui/app.test.tsx`, `modes.test.tsx`, `voting.test.tsx`, `roleCard.test.tsx`, `secretWord.test.tsx`, `hooks.test.tsx`
+
+## Automated Test Results (v2.2.0)
+
+Typecheck and format are clean and **310 tests across 20 suites** pass. Known issue: `lint` reports 2 `react-hooks/refs` errors in `src/app/setup/players.tsx` (drag to reorder), so `npm run verify` stops at lint until they are fixed.
 
 ## Automated Test Results (v2.0.0)
 

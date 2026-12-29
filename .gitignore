@@ -45,3 +45,6 @@ yarn-error.*
 
 # local editor / tooling
 /.claude
+
+# built APKs (published on the releases page)
+/dist-releases

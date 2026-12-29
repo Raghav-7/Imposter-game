@@ -2,14 +2,36 @@
 
 **One phone. One secret. One liar.** An offline, pass-the-phone social-deduction party game for 3–20 friends in the same room.
 
+**[⬇️ Download the latest Android APK](https://github.com/Raghav-7/Imposter-game/releases/latest)** · current version **2.2.0**
+
+<p align="center">
+  <img src="docs/screenshots/home-light.png" width="19%" alt="Home screen, light theme">
+  <img src="docs/screenshots/home-dark.png" width="19%" alt="Home screen, dark theme">
+  <img src="docs/screenshots/players.png" width="19%" alt="Player list with drag handles">
+  <img src="docs/screenshots/modes.png" width="19%" alt="The six game modes">
+  <img src="docs/screenshots/undercover.png" width="19%" alt="Undercover options and special roles">
+</p>
+
 Everyone secretly gets the same word — except the Imposter. Pass the phone, peek at your card, give one clue each, argue, vote, and unmask the liar. If the Imposter is caught they get one last chance to guess the word.
 
 - Offline-first pass-the-phone play — no account, no ads, no tracking — plus optional **Online Multiplayer** with room codes & live text chat
-- Android first (also runs on iOS and web via Expo), with **Expo EAS Update** OTA configured (requires linking an EAS project to publish)
+- Android first (also runs on iOS and web via Expo), with over-the-air updates through **Expo EAS Update**
 - 1,978 hand-checked words in 28 categories — big everyday topics (100+ words each) plus Indian, Tamil Nadu, Tamil Movies, Tamil Celebrities, Telugu and Malayalam cinema, Bollywood and Cricket — every word with Undercover pairs
 - English + Hindi UI (100% key parity enforced by tests)
 
 ---
+
+## What's new
+
+**2.2.0**
+- **Undercover + Imposter:** with 4 or more players, add an Imposter who gets no word alongside the Undercover player
+- **Drag to reorder** players on the setup screen (the arrows still work)
+- **More than one of each special role:** choose how many Detectives, Jesters and (in Nightfall) Healers to play with, up to 3 each depending on the number of players
+- **Paper Party look** in light and dark, with a theme switch on the Home screen
+
+**2.1.0**
+- Import and export words as **Excel or TXT** files
+- Voting follows the seating order
 
 ## Features
 
@@ -18,20 +40,20 @@ Everyone secretly gets the same word — except the Imposter. Pass the phone, pe
 | **Play styles** | **Words only** (default): the phone deals the secret words, says who starts and whether to go clockwise or anticlockwise, then you put it down — clues and discussion happen out loud — and press-and-hold to see who the Imposter was. **Full game** (Settings → How you play): clues, timers, secret voting, final guess and scores on the phone. |
 | **Voting** | **Voting On/Off** in Game settings, in either play style (Words only starts Off, Full game starts On). On: pass-the-phone secret ballot with an intro, progress, change your pick, lock in, optional **abstain**, no early results, then every candidate's votes. Off: the group decides out loud and holds for the answer. Tie rule, abstaining and the final guess live under a collapsed **Voting options**. |
 | **Several imposters** | Before a vote the group picks **how many to vote out at once** (default: all remaining, so one vote usually settles it); each ballot then asks for exactly that many names. **Caught someone out loud?** reveals players the group agreed on without a phone vote, and the rest go to the phone vote. Everyone caught in the same vote gets their own final guess. |
-| **Modes** | **Classic** (the Imposter gets no word; with the **Imposter hint** on, which is off by default, they see the category) · **Undercover** (odd one out gets a similar word, Pizza vs Burger) · **Lost** (the Imposter gets a word from another topic and doesn't know it) · **Questions** (everyone answers a question; the Imposter's is slightly different and they don't know it; 114 built-in question pairs) · **Chaos** (1–2 random twists per round) · **Nightfall** (word-free hidden-role mode for 5–15 players: Civilian, Imposter, Healer, Detective, Jester with independent simultaneous night kills & protection). Blind was removed in 1.4.0; Secret Agent was retired from new Chaos rounds in 2.0.0 (legacy saves remain readable). |
+| **Modes** | **Classic** (the Imposter gets no word; with the **Imposter hint** on, which is off by default, they see the category) · **Undercover** (odd one out gets a similar word, Pizza vs Burger; optionally add an Imposter who gets no word) · **Lost** (the Imposter gets a word from another topic and doesn't know it) · **Questions** (everyone answers a question; the Imposter's is slightly different and they don't know it; 114 built-in question pairs) · **Chaos** (1–2 random twists per round) · **Nightfall** (word-free hidden-role mode for 5–15 players: Civilian, Imposter, Healer, Detective, Jester with independent simultaneous night kills & protection). Blind was removed in 1.4.0; Secret Agent was retired from new Chaos rounds in 2.0.0 (legacy saves remain readable). |
 | **Online multiplayer** | Accessible directly from the Home screen. Supports all 6 modes, server-authoritative state with zero-leak per-player projections, Crockford Base32 room codes, session-token reconnect, host controls/transfer, simultaneous voting, Nightfall night sync, and scoped real-time text chat (`lobby`, `meeting`, aware `imposters`, `ghost`) with rate limiting and local mute. Voice chat is deferred (no fake buttons). |
 | **Multiple imposters** | 1–3 in any mode, auto-limited by player count (5+ players → 2, 7+ → 3). Optional "imposters know each other" (in Nightfall, disabling it allows accidental friendly fire). |
-| **Special roles** | Optional **Detective** (learns one innocent player in word modes; investigates one player per night in Nightfall), **Jester** (wins only if voted out during the day), and **Healer** (Nightfall only: blocks all night attacks on their target). Chaos no longer assigns Secret Agent. |
+| **Special roles** | Optional **Detective** (learns one innocent player in word modes; investigates one player per night in Nightfall), **Jester** (wins only if voted out during the day), and **Healer** (Nightfall only: blocks all night attacks on their target). Up to 3 of each, depending on player count. Chaos no longer assigns Secret Agent. |
 | **Chaos twists** | Short clues · first clue one word · no repeating ideas · no physical descriptions · last player sound/gesture only · 10-second speed round · scrambled order · secret agent · imposter gets the category · two words in play |
-| **Players** | Add / rename / remove / reorder / shuffle / quick-add, duplicate & blank name validation, emoji & Unicode names, saved between games |
-| **Words** | 28 built-in categories in four groups + Random + Mixed, Easy/Medium/Hard, one topic picker (Game settings → Category, also linked from the Categories screen) with quick presets (All · Everyday · Tamil special · Movies & pop) for what each round draws from, recently-used words avoided, custom categories (create, rename, delete, paste many words at once, import/export as text) |
+| **Players** | Add / rename / remove / drag to reorder / shuffle / quick-add, duplicate & blank name validation, emoji & Unicode names, saved between games |
+| **Words** | 28 built-in categories in four groups + Random + Mixed, Easy/Medium/Hard, one topic picker (Game settings → Category, also linked from the Categories screen) with quick presets (All · Everyday · Tamil special · Movies & pop) for what each round draws from, recently-used words avoided, custom categories (create, rename, delete, paste many words at once, import/export as Excel or TXT) |
 | **Private reveal** | Pass-the-phone gate per player, tap *or* hold-to-reveal, identical-looking cards for every role, armed buttons so a double tap can't reveal the next card, screenshot/recents blocking, auto-hide when the app is backgrounded |
 | **Round flow** | Clue phase (optional 15–60 s per clue, re-run laps) → discussion timer (30 s–2 min or unlimited, pause/resume/+30 s) → secret ballot (pass the phone, change pick, lock in, progress dots, no early results) → dramatic tally → role reveal → final guess (multiple choice or typed with typo tolerance + "close enough" override) → winner → scoreboard → next round |
 | **Ties** | Revote between tied players (default) or random pick; with several places, the clear winners are out and only the players tied for the last place(s) revote for what is left. A tied revote is broken randomly (only among the tied), so games never loop. If everyone abstains, nobody is out and that vote is used up |
 | **Secret word** | Shown in Title Case with a larger initial on every word ("Ice Cream"), fitted to the screen width so long words wrap instead of clipping; acronyms and deliberate casing ("KFC", "iPhone", "MS Dhoni") are kept; display only — the stored word never changes |
 | **Scoring & stats** | Configurable points; per-player lifetime stats (games, wins, losses, win rate, imposter games/wins, times caught, successful guesses, streaks, points) — only real results, idempotent recording |
 | **Resilience** | Auto-save after every step (obfuscated), resume/abandon prompt after a crash or kill, corrupted data falls back to defaults, back button never leaks secrets |
-| **Feel** | Original dark "midnight masquerade" theme + light + system, custom display font, animations that respect reduced motion, synthesized sound effects + optional music, haptics — all toggleable |
+| **Feel** | "Paper Party" theme in light, dark or system, with a switch on Home, custom display font, animations that respect reduced motion, synthesized sound effects + optional music, haptics — all toggleable |
 | **Typing** | Text fields stay above the on-screen keyboard (edge-to-edge Android 15 included): player names, category editor, import, typed final guess |
 | **Accessibility** | 48 dp touch targets, screen-reader labels/roles, dynamic type with capped display sizes, colour never the only signal, reduced-motion support |
 
@@ -95,7 +117,7 @@ IMPOSTER_KEY_PASSWORD=…
 ## Testing
 
 ```bash
-npm test          # 291 tests across 18 suites
+npm test          # 310 tests across 20 suites
 npm run verify    # typecheck + lint + format check + tests
 ```
 
